@@ -3,7 +3,17 @@
 flummux support for Claude Code: a Claude Code mod and the MCP setup that
 lets Claude drive flummux through `flummux mcp`.
 
-Work in progress: nothing here yet.
+Work in progress: the mod registers no hooks yet.
+
+## Development
+
+```sh
+npm ci
+scripts/check.sh       # format, lint, types, duplication, unused code, audit, plugin validate/test
+claude --plugin-dir .  # try the mod in a Claude Code session
+```
+
+The rules the code follows are in [AGENTS.md](AGENTS.md).
 
 ## License
 

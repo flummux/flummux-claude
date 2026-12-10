@@ -1,0 +1,14 @@
+node_modules/
+*.tsbuildinfo
+.jscpd-report/
+
+# The engine lays these when it loads the mod. Only the API and built-in tool
+# declarations are kept, so CI can type-check without Claude Code; the MCP
+# declarations list whatever servers the loading machine had connected.
+.claude-plugin/types/*
+!.claude-plugin/types/claude-code/
+!.claude-plugin/types/claude-code-tools/
+
+# Local to this machine.
+CLAUDE.md
+.claude/

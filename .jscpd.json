@@ -1,0 +1,14 @@
+{
+  "path": ["."],
+  "format": ["typescript", "tsx"],
+  "minTokens": 50,
+  "minLines": 5,
+  "mode": "mild",
+  "ignoreIdentifiers": "consistent",
+  "similarity": 0.9,
+  "gitignore": true,
+  "ignorePattern": ["(?m)^[ \\t]*import[ \\t][^;]*?from[ \\t]+['\"][^'\"]+['\"];?$"],
+  "reporters": ["console"],
+  "exitCode": 1,
+  "ignore": ["**/node_modules/**", ".claude-plugin/types/**", "**/*.mjs"]
+}
