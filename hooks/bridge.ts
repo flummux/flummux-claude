@@ -1,6 +1,6 @@
 import type { McpConnectResult } from 'claude-code'
 
-/** The key of the `flummux mcp` server in the plugin's `.mcp.json`. */
+/** The key of the `flummux mcp` server in `mcp/servers.json`. */
 export const SERVER = 'flummux'
 
 /**

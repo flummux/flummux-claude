@@ -3,7 +3,7 @@ import { SERVER, bridgeNotice, checkFailedNotice } from './bridge'
 
 /**
  * Registers the mod's hooks. The `flummux mcp` server itself comes from
- * `.mcp.json`; at session start the mod checks that it connected and tells
+ * `mcp/servers.json`; at session start the mod checks that it connected and tells
  * the person in a toast when it did not, without holding up the start.
  */
 export const register: Register = on => {

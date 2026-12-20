@@ -1,0 +1,6 @@
+{
+  "flummux": {
+    "command": "flummux",
+    "args": ["mcp"]
+  }
+}

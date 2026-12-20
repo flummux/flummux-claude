@@ -5,8 +5,10 @@ plugin) and the MCP setup that lets Claude drive flummux through
 `flummux mcp`. It is meant for public release alongside flummux, so code is
 written to that standard.
 
-- Layout: `.claude-plugin/plugin.json` is the manifest, `.mcp.json` declares
-  the `flummux mcp` server, `hooks/hooks.json` names the hooks module
+- Layout: `.claude-plugin/plugin.json` is the manifest and names
+  `mcp/servers.json`, which declares the `flummux mcp` server (not a root
+  `.mcp.json`, which Claude Code would also read as this repository's own
+  project config), `hooks/hooks.json` names the hooks module
   `hooks/register.ts`, `types/` holds the mod's `$.state` contract and
   `tests/` its `*.test.ts(x)` files.
 - Design: what the mod does is a design decision. A new hook, a new
