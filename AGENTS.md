@@ -18,10 +18,13 @@ written to that standard.
   and no Node. It is an ES module, imports other files of the plugin with
   `import` declarations only (a module holding `import()` does not load), and
   compiles JSX against the global `h`.
-- Types: `.claude-plugin/types/claude-code/` is written by Claude Code when it
-  loads the mod and is kept in git so CI can type-check without Claude Code.
-  Never edit it by hand: load the mod with a newer Claude Code and commit what
-  it writes. Its first line names the version that wrote it.
+- Types: `.claude-plugin/types/claude-code/` and `claude-code-tools/` are
+  written by Claude Code when it loads the mod and are kept in git so CI can
+  type-check and lint without Claude Code: without the tools file, type-aware
+  linting runs out of memory. Never edit them by hand: load the mod with a
+  newer Claude Code and commit what it writes, with `git add -f`, since the
+  engine also writes a `.gitignore` there that ignores everything. The API
+  file's first line names the version that wrote it.
 
 ## Quality rules
 
