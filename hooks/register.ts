@@ -1,7 +1,7 @@
 import type { EngineInterface, On, Register } from 'claude-code'
 import { START, attentionFor, type Attention } from './attention'
 import { SERVER, bridgeNotice } from './bridge'
-import { PULSE_MS, highlightNotice } from './highlight'
+import { PULSE_SECONDS, highlightNotice } from './highlight'
 import { failureNotice, firstSight, type Filter } from './notice'
 
 const toast =
@@ -15,7 +15,7 @@ const highlight = async ($: EngineInterface, attention: Attention): Promise<stri
 
   return bridge.isConnected
     ? highlightNotice(
-        await $.mcp.call(bridge.server, 'highlight-pane', { duration: PULSE_MS[attention] }),
+        await $.mcp.call(bridge.server, 'highlight-pane', { duration: PULSE_SECONDS[attention] }),
       )
     : undefined
 }

@@ -75,7 +75,7 @@ test('a turn that ends asks flummux to pulse Claude’s pane', async ($, on) => 
   expect(await asked).toEqual({
     server: 'plugin:flummux:flummux',
     tool: 'highlight-pane',
-    args: { duration: 3000 },
+    args: { duration: 3 },
   })
 })
 

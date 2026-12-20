@@ -1,10 +1,13 @@
 import type { McpToolResult } from 'claude-code'
 import type { Attention } from './attention'
 
-/** How long, in milliseconds, flummux pulses the pane for each reason. */
-export const PULSE_MS: Readonly<Record<Attention, number>> = {
-  finished: 3000,
-  waiting: 10000,
+/**
+ * How long, in seconds, flummux pulses the pane for each reason. The MCP tool
+ * takes seconds, from 0.1 to 10, where the command line takes milliseconds.
+ */
+export const PULSE_SECONDS: Readonly<Record<Attention, number>> = {
+  finished: 3,
+  waiting: 10,
 }
 
 /**
