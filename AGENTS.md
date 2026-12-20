@@ -5,9 +5,13 @@ plugin) and the MCP setup that lets Claude drive flummux through
 `flummux mcp`. It is meant for public release alongside flummux, so code is
 written to that standard.
 
-- Layout: `.claude-plugin/plugin.json` is the manifest, `hooks/hooks.json`
-  names the hooks module `hooks/register.ts`, `types/` holds the mod's
-  `$.state` contract and `tests/` its `*.test.ts(x)` files.
+- Layout: `.claude-plugin/plugin.json` is the manifest, `.mcp.json` declares
+  the `flummux mcp` server, `hooks/hooks.json` names the hooks module
+  `hooks/register.ts`, `types/` holds the mod's `$.state` contract and
+  `tests/` its `*.test.ts(x)` files.
+- Design: what the mod does is a design decision. A new hook, a new
+  dependency or a new way of reaching flummux is raised with the owner, not
+  made silently.
 - Runtime: a hooks module runs in Claude Code's own environment, with no DOM
   and no Node. It is an ES module, imports other files of the plugin with
   `import` declarations only (a module holding `import()` does not load), and
@@ -75,6 +79,15 @@ description.
 - Every bug fix comes with a regression test that fails without the fix.
 - Tests are deterministic: no sleeps for synchronisation; use the testing
   kit's `mock` clock.
+
+**Style**
+
+- Code is TypeScript (`.ts`, `.tsx`); JavaScript is only for tool config
+  that must be (`eslint.config.mjs`).
+- Prefer a functional style: pure functions that compute a value from their
+  arguments, expressions over statements, no mutation of shared state. Hooks
+  are thin: they gather inputs, call those functions and perform the effects
+  (`$.ui`, `$.mcp`). Test the pure functions directly.
 
 **Size and clarity**
 
