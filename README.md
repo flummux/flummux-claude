@@ -38,7 +38,8 @@ command line, which that policy does not govern: see [SECURITY.md](SECURITY.md).
 
 ## Requirements
 
-flummux, built with its default `mcp` feature, on Claude Code's `PATH`.
+flummux, built with its default `mcp` feature, on Claude Code's `PATH`. The
+mod's hooks need Claude Code 2.1.333 or later.
 
 ## Development
 
