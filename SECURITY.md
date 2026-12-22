@@ -1,0 +1,34 @@
+# Security policy
+
+## Reporting a vulnerability
+
+Report a vulnerability privately, through GitHub's private vulnerability
+reporting: open the repository's Security tab and choose "Report a
+vulnerability". Do not open a public issue or pull request for it.
+
+A report is easiest to act on when it names the commit you tested, your
+platform, your Claude Code and flummux versions, and the steps that reproduce
+the problem.
+
+flummux-claude has no releases. Fixes land on the main branch, and only the
+latest main branch is supported.
+
+## What the mod does
+
+The mod starts `flummux mcp`, the `flummux` found on Claude Code's `PATH`,
+as an MCP server, and checks at session start that it connected. Claude then
+drives flummux through that bridge's tools, and through nothing else.
+
+Every decision about what Claude may do in flummux is flummux's: the server's
+`[agents]` policy governs each tool call, and the mod never widens it. What
+that policy promises, and what it does not, is in flummux's own
+[SECURITY.md](https://github.com/flummux/flummux/blob/main/SECURITY.md) and
+`docs/mcp.md`.
+
+## What it does not promise
+
+The policy covers the bridge's tools only. Every flummux pane has the server's
+socket in its environment, so Claude's Bash tool, run inside a pane, can use
+the `flummux` command line as you, unchecked by `[agents]`. If you rely on the
+policy, deny `flummux` in Claude Code's permission settings, and know that
+only a sandbox keeps a shell off the socket.

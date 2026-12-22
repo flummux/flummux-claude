@@ -5,17 +5,26 @@ plugin) and the MCP setup that lets Claude drive flummux through
 `flummux mcp`. It is meant for public release alongside flummux, so code is
 written to that standard.
 
-- Layout: `.claude-plugin/plugin.json` is the manifest, `hooks/hooks.json`
-  names the hooks module `hooks/register.ts`, `types/` holds the mod's
-  `$.state` contract and `tests/` its `*.test.ts(x)` files.
+- Layout: `.claude-plugin/plugin.json` is the manifest and names
+  `mcp/servers.json`, which declares the `flummux mcp` server (not a root
+  `.mcp.json`, which Claude Code would also read as this repository's own
+  project config), `hooks/hooks.json` names the hooks module
+  `hooks/register.ts`, `types/` holds the mod's `$.state` contract and
+  `tests/` its `*.test.ts(x)` files.
+- Design: what the mod does is a design decision. A new hook, a new
+  dependency or a new way of reaching flummux is raised with the owner, not
+  made silently.
 - Runtime: a hooks module runs in Claude Code's own environment, with no DOM
   and no Node. It is an ES module, imports other files of the plugin with
   `import` declarations only (a module holding `import()` does not load), and
   compiles JSX against the global `h`.
-- Types: `.claude-plugin/types/claude-code/` is written by Claude Code when it
-  loads the mod and is kept in git so CI can type-check without Claude Code.
-  Never edit it by hand: load the mod with a newer Claude Code and commit what
-  it writes. Its first line names the version that wrote it.
+- Types: `.claude-plugin/types/claude-code/` and `claude-code-tools/` are
+  written by Claude Code when it loads the mod and are kept in git so CI can
+  type-check and lint without Claude Code: without the tools file, type-aware
+  linting runs out of memory. Never edit them by hand: load the mod with a
+  newer Claude Code and commit what it writes, with `git add -f`, since the
+  engine also writes a `.gitignore` there that ignores everything. The API
+  file's first line names the version that wrote it.
 
 ## Quality rules
 
@@ -75,6 +84,15 @@ description.
 - Every bug fix comes with a regression test that fails without the fix.
 - Tests are deterministic: no sleeps for synchronisation; use the testing
   kit's `mock` clock.
+
+**Style**
+
+- Code is TypeScript (`.ts`, `.tsx`); JavaScript is only for tool config
+  that must be (`eslint.config.mjs`).
+- Prefer a functional style: pure functions that compute a value from their
+  arguments, expressions over statements, no mutation of shared state. Hooks
+  are thin: they gather inputs, call those functions and perform the effects
+  (`$.ui`, `$.mcp`). Test the pure functions directly.
 
 **Size and clarity**
 
