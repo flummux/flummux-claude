@@ -106,7 +106,8 @@ export const register: Register = on => {
   const fresh = firstSight()
   const follow = attentionFollower()
   // Only `session.start` says whether a person is at the prompt, and a state
-  // can be heard before it: the highlight waits for the answer, not the event.
+  // or a question can be heard before it: the highlight and the box wait for
+  // the answer, not the event.
   const interactive = once<boolean>()
 
   on('session.start', async ($, e, next) => {

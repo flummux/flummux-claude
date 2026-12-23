@@ -65,10 +65,21 @@ const fits = (args: PromptArgs): boolean =>
     option => within(option.label, 1, 100) && within(option.description ?? '', 0, 500),
   )
 
+/**
+ * The helper line a session may send under a question, though the input type
+ * does not list it, set off by a blank line. Without one, nothing.
+ */
+const helperOf = (question: Question): string =>
+  'description' in question &&
+  typeof question.description === 'string' &&
+  question.description !== ''
+    ? `\n\n${lines(question.description)}`
+    : ''
+
 const argsFor = (id: string, question: Question, options: readonly Option[]): PromptArgs => ({
   id,
   ...(question.header === '' ? {} : { title: oneLine(question.header) }),
-  text: lines(question.question),
+  text: lines(question.question) + helperOf(question),
   options: options.map(({ label, description = '' }) => ({
     label: oneLine(label),
     ...(description === '' ? {} : { description: lines(description) }),

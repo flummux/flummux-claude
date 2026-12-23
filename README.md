@@ -21,8 +21,9 @@ lets Claude drive flummux through `flummux mcp`.
   question, the mod also asks flummux to show it in a floating box, so you can
   answer from the window you are in. The first answer wins, in the box or in
   Claude's own dialog, and closes the other. Escape closes the box and leaves
-  the question in Claude's pane. Questions the box cannot show, such as those
-  with previews, stay in Claude's dialog.
+  the question in Claude's pane; on a later question of a call, it also loses
+  the answers already given in the box. Questions the box cannot show, such as
+  those with previews, stay in Claude's dialog.
 
 ### Letting Claude highlight its own pane
 
@@ -57,7 +58,7 @@ command line, which that policy does not govern: see [SECURITY.md](SECURITY.md).
 ## Requirements
 
 flummux, built with its default `mcp` feature, on Claude Code's `PATH`. The
-mod's hooks need Claude Code 2.1.333 or later. The floating box needs a
+mod's hooks need Claude Code 2.1.353 or later. The floating box needs a
 flummux whose bridge has the `prompt-user` tool: without it, questions stay in
 Claude's dialog.
 

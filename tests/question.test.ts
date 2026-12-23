@@ -82,6 +82,28 @@ test('lengths count characters, not UTF-16 units', () => {
   expect(promptsFor('t', [{ ...COLOUR, question: '😀'.repeat(2000) }])).toHaveLength(1)
 })
 
+test("a question's helper line is shown under it", () => {
+  const helped = { ...COLOUR, description: 'Only the warm one is in stock.' }
+  expect(promptsFor('t', [helped])?.[0]?.args.text).toBe(
+    'Which colour?\n\nOnly the warm one is in stock.',
+  )
+})
+
+test('an empty helper line adds nothing', () => {
+  const helped = { ...COLOUR, description: '' }
+  expect(promptsFor('t', [helped])?.[0]?.args.text).toBe('Which colour?')
+})
+
+test('a helper line is cleaned as the question is', () => {
+  const helped = { ...COLOUR, description: 'One\r\n\ttwo' }
+  expect(promptsFor('t', [helped])?.[0]?.args.text).toBe('Which colour?\n\nOne\n two')
+})
+
+test('a question and helper line too long together stay in the dialog', () => {
+  const long = { ...COLOUR, question: 'x'.repeat(1000), description: 'y'.repeat(999) }
+  expect(promptsFor('t', [long])).toBe(undefined)
+})
+
 test('whitespace flummux would draw as U+FFFD is replaced, and the question kept', () => {
   const messy = {
     ...COLOUR,
@@ -149,4 +171,13 @@ test('a result that cannot be read is a failure', () => {
     json({ result: 'answered', chosen: [2], text: null }),
   ]
   expect(bad.map(r => outcomeOf(single, r).kind)).toEqual(bad.map(() => 'failed'))
+})
+
+test('the last text block is the one read', () => {
+  const reply = JSON.stringify({ result: 'answered', chosen: [1], text: null })
+  const content = ['not json', reply].map(text => ({ type: 'text', text }))
+  expect(outcomeOf(single, { content, isError: false })).toEqual({
+    kind: 'answered',
+    answer: 'Blue',
+  })
 })

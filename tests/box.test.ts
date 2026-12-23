@@ -115,6 +115,21 @@ test('closing withdraws the open prompt and asks no more', async () => {
   expect(calls).toHaveLength(2)
 })
 
+test('closing on a later prompt withdraws that one', async () => {
+  const closing = new AbortController()
+  const { calls, call } = flummux(replies(answer(0)), async () => {
+    closing.abort()
+
+    return Promise.resolve(answer(1))
+  })
+  expect(await askInBox(call, PROMPTS, closing.signal)).toStrictEqual({})
+  expect(calls).toEqual([
+    ['prompt-user', 't:0'],
+    ['prompt-user', 't:1'],
+    ['withdraw-prompt', 't:1'],
+  ])
+})
+
 test('a box closed before it opens asks nothing', async () => {
   const { calls, call } = flummux()
   expect(await askInBox(call, PROMPTS, AbortSignal.abort())).toStrictEqual({})

@@ -192,6 +192,15 @@ test('a bridge that is down changes nothing', async ($, on) => {
   expect(beneath.toasts).toEqual([])
 })
 
+test('the dialog opens while flummux is still connecting', async ($, on) => {
+  const beneath = world(on)
+  on('mcp.connect', async () => new Promise<never>(() => undefined))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  await $.session.start(START_INPUT)
+
+  await expectNoBox($, beneath)
+})
+
 test('a connection that fails is told at the session start only', async ($, on) => {
   const beneath = world(on)
   on('mcp.connect', () => ({ deny: 'not here' }))
