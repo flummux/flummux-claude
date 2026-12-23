@@ -61,8 +61,31 @@ test('one question the box cannot show keeps the whole call in the dialog', () =
     { ...COLOUR, options: [{ ...red, label: 'x'.repeat(101) }, blue] },
     { ...COLOUR, options: [{ ...red, description: 'x'.repeat(501) }, blue] },
     { ...COLOUR, options: Array.from({ length: 10 }, () => red) },
+    { ...COLOUR, options: [{ ...red, label: '' }, blue] },
+    { ...COLOUR, options: [] },
   ]
   expect(unfit.map(q => promptsFor('t', [COLOUR, q]))).toEqual(unfit.map(() => undefined))
+})
+
+test('a question at every limit is shown', () => {
+  const option = { label: 'x'.repeat(100), description: 'x'.repeat(500) }
+  const full = {
+    question: 'x'.repeat(2000),
+    header: 'x'.repeat(64),
+    multiSelect: false,
+    kind: 'choice',
+    options: Array.from({ length: 9 }, () => option),
+  }
+  expect(promptsFor('t', [full])?.map(p => p.args)).toStrictEqual([
+    {
+      id: 't:0',
+      title: full.header,
+      text: full.question,
+      options: full.options,
+      multiple: false,
+      allow_text: true,
+    },
+  ])
 })
 
 test('an option without a description is sent without one', () => {
@@ -169,6 +192,11 @@ test('a result that cannot be read is a failure', () => {
     json(null),
     json({ result: 'answered', chosen: 'Red', text: null }),
     json({ result: 'answered', chosen: [2], text: null }),
+    json({ result: 'answered', chosen: [-1], text: null }),
+    json({ result: 'answered', chosen: [0.5], text: null }),
+    json({ result: 'answered', chosen: [0] }),
+    json({ result: 'answered', chosen: [0], text: 5 }),
+    json({ result: 'later', chosen: [0], text: null }),
   ]
   expect(bad.map(r => outcomeOf(single, r).kind)).toEqual(bad.map(() => 'failed'))
 })

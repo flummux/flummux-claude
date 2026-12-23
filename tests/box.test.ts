@@ -46,14 +46,16 @@ const flummux = (...prompts: readonly Reply[]) => {
   return { calls, call }
 }
 
-/** A prompt left open until the test answers it. */
+/** A prompt left open until the test answers or fails it. */
 const held = () => {
   let answerWith: (value: McpToolResult) => void = () => undefined
-  const pending = new Promise<McpToolResult>(resolve => {
+  let failWith: (error: Error) => void = () => undefined
+  const pending = new Promise<McpToolResult>((resolve, reject) => {
     answerWith = resolve
+    failWith = reject
   })
 
-  return { reply: async () => pending, answerWith }
+  return { reply: async () => pending, answerWith, failWith }
 }
 
 const open = () => new AbortController().signal
@@ -100,16 +102,25 @@ test('a refusal is passed on', async () => {
   expect(calls).toEqual([['prompt-user', 't:0']])
 })
 
-test('closing withdraws the open prompt and asks no more', async () => {
+/** A box closed while its first prompt was still open. */
+const closedWhileOpen = () => {
   const first = held()
   const { calls, call } = flummux(first.reply)
   const closing = new AbortController()
   const box = askInBox(call, PROMPTS, closing.signal)
   closing.abort()
-  expect(calls).toEqual([
-    ['prompt-user', 't:0'],
-    ['withdraw-prompt', 't:0'],
-  ])
+
+  return { first, calls, box }
+}
+
+const WITHDRAWN_ONCE = [
+  ['prompt-user', 't:0'],
+  ['withdraw-prompt', 't:0'],
+]
+
+test('closing withdraws the open prompt and asks no more', async () => {
+  const { first, calls, box } = closedWhileOpen()
+  expect(calls).toEqual(WITHDRAWN_ONCE)
   first.answerWith(answer(0))
   expect(await box).toStrictEqual({})
   expect(calls).toHaveLength(2)
@@ -151,6 +162,13 @@ test('a call that fails is withdrawn', async () => {
     ['prompt-user', 't:0'],
     ['withdraw-prompt', 't:0'],
   ])
+})
+
+test('a call that fails after closing is withdrawn once', async () => {
+  const { first, calls, box } = closedWhileOpen()
+  first.failWith(new Error('cancelled'))
+  expect(await box).toStrictEqual({})
+  expect(calls).toEqual(WITHDRAWN_ONCE)
 })
 
 test('a withdrawal that fails is ignored', async () => {
