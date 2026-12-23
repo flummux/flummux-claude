@@ -23,10 +23,10 @@ type PromptArgs = {
 }
 
 /** A question as Claude asked it, beside what flummux is sent for it. */
-type Prompt = { readonly question: Question; readonly args: PromptArgs }
+export type Prompt = { readonly question: Question; readonly args: PromptArgs }
 
 /** What a `prompt-user` result means for the question it asked. */
-type Outcome =
+export type Outcome =
   | { readonly kind: 'answered'; readonly answer: string }
   | { readonly kind: 'unanswered' }
   | { readonly kind: 'refused'; readonly notice: string }

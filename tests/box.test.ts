@@ -1,0 +1,144 @@
+import type { McpToolResult } from 'claude-code'
+import { expect, test } from 'claude-code/testing'
+import { askInBox } from '../hooks/box'
+import { promptsFor } from '../hooks/question'
+
+const question = (text: string) => ({
+  question: text,
+  header: '',
+  multiSelect: false,
+  options: [
+    { label: 'A', description: '' },
+    { label: 'B', description: '' },
+  ],
+})
+
+const PROMPTS = promptsFor('t', [question('First?'), question('Second?')]) ?? []
+
+const result = (text: string, isError = false): McpToolResult => ({
+  content: [{ type: 'text', text }],
+  isError,
+})
+
+const answer = (index: number) =>
+  result(JSON.stringify({ result: 'answered', chosen: [index], text: null }))
+
+const DISMISSED = result(JSON.stringify({ result: 'unanswered', reason: 'dismissed' }))
+
+type Reply = () => Promise<McpToolResult>
+
+const replies =
+  (value: McpToolResult): Reply =>
+  async () =>
+    Promise.resolve(value)
+
+/** A `call` that records what it is asked and answers each `prompt-user` in turn. */
+const flummux = (...prompts: readonly Reply[]) => {
+  const calls: (readonly [string, unknown])[] = []
+  const queue = [...prompts]
+  const call = async (tool: string, args: Record<string, unknown>) => {
+    calls.push([tool, args['id']])
+    const reply = tool === 'prompt-user' ? queue.shift() : undefined
+
+    return reply === undefined ? Promise.resolve(result('{}')) : reply()
+  }
+
+  return { calls, call }
+}
+
+/** A prompt left open until the test answers it. */
+const held = () => {
+  let answerWith: (value: McpToolResult) => void = () => undefined
+  const pending = new Promise<McpToolResult>(resolve => {
+    answerWith = resolve
+  })
+
+  return { reply: async () => pending, answerWith }
+}
+
+const open = () => new AbortController().signal
+
+test('prompts are asked in turn and answered by question', async () => {
+  const { calls, call } = flummux(replies(answer(0)), replies(answer(1)))
+  expect(await askInBox(call, PROMPTS, open())).toStrictEqual({
+    answers: { 'First?': 'A', 'Second?': 'B' },
+  })
+  expect(calls).toEqual([
+    ['prompt-user', 't:0'],
+    ['prompt-user', 't:1'],
+  ])
+})
+
+test('answers are keyed by the question as Claude wrote it', async () => {
+  const prompts = promptsFor('t', [question('One\r\ntwo')]) ?? []
+  const { call } = flummux(replies(answer(0)))
+  expect(await askInBox(call, prompts, open())).toStrictEqual({ answers: { 'One\r\ntwo': 'A' } })
+})
+
+test('no prompts give no answers', async () => {
+  const { calls, call } = flummux()
+  expect(await askInBox(call, [], open())).toStrictEqual({})
+  expect(calls).toEqual([])
+})
+
+test('a dismissed prompt ends the box', async () => {
+  const { calls, call } = flummux(replies(DISMISSED))
+  expect(await askInBox(call, PROMPTS, open())).toStrictEqual({})
+  expect(calls).toEqual([['prompt-user', 't:0']])
+})
+
+test('a dismissal on a later prompt gives no answers', async () => {
+  const { call } = flummux(replies(answer(0)), replies(DISMISSED))
+  expect(await askInBox(call, PROMPTS, open())).toStrictEqual({})
+})
+
+test('a refusal is passed on', async () => {
+  const { calls, call } = flummux(replies(result('client.prompt denied: no', true)))
+  expect(await askInBox(call, PROMPTS, open())).toStrictEqual({
+    notice: "flummux did not show Claude's question: client.prompt denied: no",
+  })
+  expect(calls).toEqual([['prompt-user', 't:0']])
+})
+
+test('closing withdraws the open prompt and asks no more', async () => {
+  const first = held()
+  const { calls, call } = flummux(first.reply)
+  const closing = new AbortController()
+  const box = askInBox(call, PROMPTS, closing.signal)
+  closing.abort()
+  expect(calls).toEqual([
+    ['prompt-user', 't:0'],
+    ['withdraw-prompt', 't:0'],
+  ])
+  first.answerWith(answer(0))
+  expect(await box).toStrictEqual({})
+  expect(calls).toHaveLength(2)
+})
+
+test('a box closed before it opens asks nothing', async () => {
+  const { calls, call } = flummux()
+  expect(await askInBox(call, PROMPTS, AbortSignal.abort())).toStrictEqual({})
+  expect(calls).toEqual([])
+})
+
+test('closing after the last answer withdraws nothing', async () => {
+  const { calls, call } = flummux(replies(answer(0)), replies(answer(1)))
+  const closing = new AbortController()
+  await askInBox(call, PROMPTS, closing.signal)
+  closing.abort()
+  expect(calls.map(([tool]) => tool)).toEqual(['prompt-user', 'prompt-user'])
+})
+
+test('a call that fails is withdrawn', async () => {
+  const { calls, call } = flummux(async () => Promise.reject(new Error('timed out')))
+  expect(await askInBox(call, PROMPTS, open())).toStrictEqual({})
+  expect(calls).toEqual([
+    ['prompt-user', 't:0'],
+    ['withdraw-prompt', 't:0'],
+  ])
+})
+
+test('a withdrawal that fails is ignored', async () => {
+  const call = async () => Promise.reject(new Error('gone'))
+  expect(await askInBox(call, PROMPTS, open())).toStrictEqual({})
+})
