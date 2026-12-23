@@ -15,24 +15,38 @@ type BoxResult = {
 type Answer = readonly [question: string, answer: string]
 
 /** Takes a prompt's box down. A box that cannot be taken down is left as it is. */
-const withdraw = (call: Call, id: string): void => {
-  void call('withdraw-prompt', { id }).catch(() => undefined)
+const withdraw = async (call: Call, id: string): Promise<void> => {
+  try {
+    await call('withdraw-prompt', { id })
+  } catch {
+    // Nothing more can be done, and the dialog still takes the answer.
+  }
+}
+
+/** What flummux says about one prompt. A call that throws or rejects has failed. */
+const reply = async (call: Call, prompt: Prompt): Promise<Outcome> => {
+  try {
+    return outcomeOf(prompt.question, await call('prompt-user', prompt.args))
+  } catch {
+    return { kind: 'failed' }
+  }
 }
 
 /** Asks one prompt, withdrawing it if `signal` aborts or its call fails while it may be up. */
 const ask = async (call: Call, prompt: Prompt, signal: AbortSignal): Promise<Outcome> => {
   const { id } = prompt.args
   const close = (): void => {
-    withdraw(call, id)
+    void withdraw(call, id)
   }
   signal.addEventListener('abort', close, { once: true })
-  const outcome = await call('prompt-user', prompt.args)
-    .then(result => outcomeOf(prompt.question, result))
-    .catch((): Outcome => ({ kind: 'failed' }))
-  signal.removeEventListener('abort', close)
-  if (outcome.kind === 'failed' && !signal.aborted) withdraw(call, id)
+  try {
+    const outcome = await reply(call, prompt)
+    if (outcome.kind === 'failed' && !signal.aborted) close()
 
-  return outcome
+    return outcome
+  } finally {
+    signal.removeEventListener('abort', close)
+  }
 }
 
 const askRest = async (

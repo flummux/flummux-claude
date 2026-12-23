@@ -142,3 +142,16 @@ test('a withdrawal that fails is ignored', async () => {
   const call = async () => Promise.reject(new Error('gone'))
   expect(await askInBox(call, PROMPTS, open())).toStrictEqual({})
 })
+
+test('a call that throws at once neither rejects the box nor leaves a listener', async () => {
+  const calls: string[] = []
+  // eslint-disable-next-line @typescript-eslint/promise-function-async -- it must throw, not reject
+  const call = (tool: string): Promise<McpToolResult> => {
+    calls.push(tool)
+    throw new Error('not connected')
+  }
+  const closing = new AbortController()
+  expect(await askInBox(call, PROMPTS, closing.signal)).toStrictEqual({})
+  closing.abort()
+  expect(calls).toEqual(['prompt-user', 'withdraw-prompt'])
+})
