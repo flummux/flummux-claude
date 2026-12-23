@@ -28,7 +28,9 @@ lets Claude drive flummux through `flummux mcp`.
   answers already given in the box. Questions the box cannot show, such as those
   with previews, stay in Claude's dialog. If `askUserQuestionTimeout` is set in
   Claude Code, its dialog gives up after that time and takes the box with it,
-  also while you are typing in the box.
+  also while you are typing in the box. If the computer sleeps while a question
+  is open, the box may be gone when it wakes; Claude's dialog still takes the
+  answer.
 
 ### Letting Claude highlight its own pane
 
