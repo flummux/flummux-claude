@@ -302,6 +302,18 @@ test('a denied question shows no box', async ($, on) => {
   expect(beneath.calls).toEqual([])
 })
 
+test('a question gets a box on the usual verdict, ask', async ($, on) => {
+  const beneath = world(on, { box: BLUE })
+  connected(on)
+  on('tool.check', () => ({ decision: 'ask', reason: 'Answer questions?' }))
+  // Stands in for the person: without it the kit refuses an `ask` at once.
+  on('classic.PermissionRequest', () => ({ decision: { behavior: 'allow' } }))
+  await $.session.start(START_INPUT)
+
+  expect((await ask($)).result).toMatchObject({ answers: { 'Which colour?': 'Blue' } })
+  expect(beneath.calls).toEqual([ASKED])
+})
+
 test('the box waits for the verdict', async ($, on) => {
   const beneath = world(on, { box: BLUE })
   connected(on)
