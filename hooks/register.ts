@@ -4,7 +4,9 @@ import { askInBox } from './box'
 import { SERVER, bridgeNotice } from './bridge'
 import { PULSE_SECONDS, highlightNotice } from './highlight'
 import { failureNotice, firstSight } from './notice'
+import { once } from './once'
 import { promptsFor, type Prompt } from './question'
+import { verdicts } from './verdict'
 
 const toast =
   ($: EngineInterface) =>
@@ -20,21 +22,6 @@ const highlight = async ($: EngineInterface, attention: Attention): Promise<stri
         await $.mcp.call(bridge.server, 'highlight-pane', { duration: PULSE_SECONDS[attention] }),
       )
     : undefined
-}
-
-type Once<T> = {
-  readonly value: Promise<T>
-  readonly settle: (value: T) => void
-}
-
-/** A value that is told once, later: the first `settle` decides it. */
-const once = <T>(): Once<T> => {
-  let settle: (value: T) => void = () => undefined
-  const value = new Promise<T>(resolve => {
-    settle = resolve
-  })
-
-  return { value, settle }
 }
 
 type Questions = BuiltinToolInputs['AskUserQuestion']['questions']
@@ -64,6 +51,15 @@ type Session = {
   readonly tell: (text: string | undefined) => void
 }
 
+/** A call's questions, as the box is to show them. */
+type Asking = {
+  readonly prompts: readonly Prompt[]
+  /** Whether Claude Code lets the call be asked. Pending until it has decided. */
+  readonly mayAsk: Promise<boolean>
+  /** Aborts when the box is no longer wanted. */
+  readonly signal: AbortSignal
+}
+
 /**
  * The answers given in flummux's box, or `undefined` when it gave none or none
  * can show. It never rejects: the dialog is there whatever fails here.
@@ -71,11 +67,10 @@ type Session = {
 const openBox = async (
   $: EngineInterface,
   { isInteractive, tell }: Session,
-  prompts: readonly Prompt[],
-  signal: AbortSignal,
+  { prompts, mayAsk, signal }: Asking,
 ): Promise<Readonly<Record<string, string>> | undefined> => {
   try {
-    if (!(await isInteractive)) return undefined
+    if (!(await isInteractive) || !(await mayAsk)) return undefined
     if ((await $.env.get('FLUMMUX_PANE')) === undefined) return undefined
     const bridge = await $.mcp.connect(SERVER)
     if (!bridge.isConnected) return undefined
@@ -99,8 +94,8 @@ const openBox = async (
  * It follows what the session is doing and, in an interactive session, asks
  * flummux to highlight Claude's own pane whenever a turn ends or a prompt
  * waits on the person. In such a session inside a flummux pane it also shows
- * Claude's questions in a flummux box beside Claude's own dialog, and takes
- * whichever answer comes first.
+ * Claude's questions in a flummux box beside Claude's own dialog, unless
+ * Claude Code denies them, and takes whichever answer comes first.
  */
 export const register: Register = on => {
   const fresh = firstSight()
@@ -109,6 +104,7 @@ export const register: Register = on => {
   // or a question can be heard before it: the highlight and the box wait for
   // the answer, not the event.
   const interactive = once<boolean>()
+  const waiting = verdicts()
 
   on('session.start', async ($, e, next) => {
     interactive.settle(e.isInteractive)
@@ -135,6 +131,13 @@ export const register: Register = on => {
     return next(e)
   })
 
+  on('tool.check', { tool: 'AskUserQuestion' }, async (_, e, next) => {
+    const verdict = await next(e)
+    waiting.tell(e.tool_use_id, verdict.decision !== 'deny')
+
+    return verdict
+  })
+
   on('tool.call', { tool: 'AskUserQuestion' }, async ($, e, next) => {
     const prompts = readablePrompts(e.tool_use_id, e.questions)
     if (prompts === undefined) return next(e)
@@ -144,13 +147,14 @@ export const register: Register = on => {
       closing.abort()
     }
     next.signal.addEventListener('abort', close)
-    const dialog = next(e)
     const tell = (text: string | undefined): void => {
       toast($)(fresh(text))
     }
     const session = { isInteractive: interactive.value, tell }
-    const box = openBox($, session, prompts, closing.signal)
+    const mayAsk = waiting.expect(e.tool_use_id)
     try {
+      const dialog = next(e)
+      const box = openBox($, session, { prompts, mayAsk, signal: closing.signal })
       const answers = await Promise.race([dialog.then(none, none), box])
 
       return answers === undefined
@@ -158,6 +162,7 @@ export const register: Register = on => {
         : { result: { questions: copyOf(e.questions), answers } }
     } finally {
       close()
+      waiting.forget(e.tool_use_id)
     }
   })
 }

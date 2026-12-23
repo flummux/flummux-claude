@@ -241,3 +241,42 @@ test('a question with a preview shows no box', async ($, on) => {
     options: [...options, ...QUESTION.options.slice(1)],
   })
 })
+
+test('a denied question shows no box', async ($, on) => {
+  const beneath = world(on, { box: BLUE })
+  connected(on)
+  on('tool.check', () => ({ decision: 'deny', reason: 'not now' }))
+  await $.session.start(START_INPUT)
+
+  expect(await askInDialog($, beneath)).toMatchObject({ isError: true, text: 'not now' })
+  expect(beneath.calls).toEqual([])
+})
+
+test('the box waits for the verdict', async ($, on) => {
+  const beneath = world(on, { box: BLUE })
+  connected(on)
+  let release: () => void = () => undefined
+  const released = new Promise<void>(resolve => {
+    release = resolve
+  })
+  on('tool.check', async () => {
+    await released
+
+    return { decision: 'allow' }
+  })
+  await $.session.start(START_INPUT)
+  const asking = ask($)
+  await beneath.clock.settle()
+  expect(beneath.calls).toEqual([])
+
+  release()
+  expect((await asking).result).toMatchObject({ answers: { 'Which colour?': 'Blue' } })
+  expect(beneath.calls).toEqual([ASKED])
+})
+
+test('the verdict is passed on unchanged', async ($, on) => {
+  const verdict = { decision: 'ask', reason: 'a rule says so', rule: 'AskUserQuestion' } as const
+  on('tool.check', () => verdict)
+
+  expect(await $.tool.check({ tool: 'AskUserQuestion', input: {} })).toEqual(verdict)
+})
