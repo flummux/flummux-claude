@@ -65,6 +65,19 @@ test('one question the box cannot show keeps the whole call in the dialog', () =
   expect(unfit.map(q => promptsFor('t', [COLOUR, q]))).toEqual(unfit.map(() => undefined))
 })
 
+test('an option without a description is sent without one', () => {
+  const bare = { ...COLOUR, options: [{ label: 'Red' }, { label: 'Blue' }] }
+  expect(promptsFor('t', [bare])?.[0]?.args.options).toStrictEqual(bare.options)
+})
+
+test('a question without options keeps the whole call in the dialog', () => {
+  const { question, header, multiSelect } = COLOUR
+  const open = { question, header, multiSelect }
+  expect(promptsFor('t', [COLOUR, open])).toBe(undefined)
+  const typed = { ...open, kind: 'text' }
+  expect(promptsFor('t', [typed, COLOUR])).toBe(undefined)
+})
+
 test('lengths count characters, not UTF-16 units', () => {
   expect(promptsFor('t', [{ ...COLOUR, question: '😀'.repeat(2000) }])).toHaveLength(1)
 })

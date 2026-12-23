@@ -46,6 +46,15 @@ const copyOf = (questions: Frozen<Questions>): Questions =>
     options: question.options.map(option => ({ ...option })),
   }))
 
+/** As `promptsFor`, but a call it cannot read gives `undefined` and stays in the dialog. */
+const readablePrompts = (...call: Parameters<typeof promptsFor>): readonly Prompt[] | undefined => {
+  try {
+    return promptsFor(...call)
+  } catch {
+    return undefined
+  }
+}
+
 const none = (): undefined => undefined
 
 type Session = {
@@ -126,7 +135,7 @@ export const register: Register = on => {
   })
 
   on('tool.call', { tool: 'AskUserQuestion' }, async ($, e, next) => {
-    const prompts = promptsFor(e.tool_use_id, e.questions)
+    const prompts = readablePrompts(e.tool_use_id, e.questions)
     if (prompts === undefined) return next(e)
 
     const closing = new AbortController()

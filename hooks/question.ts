@@ -2,14 +2,14 @@ import type { McpToolResult } from 'claude-code'
 import { textOf } from './result'
 
 /** A choice of a question, as Claude wrote it. */
-type Option = { readonly label: string; readonly description: string }
+type Option = { readonly label: string; readonly description?: string }
 
-/** A question of an `AskUserQuestion` call. */
+/** A question of an `AskUserQuestion` call. One that takes text or a number has no options. */
 type Question = {
   readonly question: string
   readonly header: string
   readonly multiSelect: boolean
-  readonly options: readonly Option[]
+  readonly options?: readonly Option[]
 }
 
 /** What `prompt-user` takes. */
@@ -52,9 +52,9 @@ const within = (text: string, min: number, max: number): boolean => {
 }
 
 /** Whether a question uses what the box cannot show: a preview, or another kind of answer. */
-const beyondTheBox = (question: Question): boolean =>
+const beyondTheBox = (question: Question, options: readonly Option[]): boolean =>
   ('kind' in question && question.kind !== undefined && question.kind !== 'choice') ||
-  question.options.some(option => 'preview' in option && option.preview !== undefined)
+  options.some(option => 'preview' in option && option.preview !== undefined)
 
 const fits = (args: PromptArgs): boolean =>
   within(args.text, 1, 2000) &&
@@ -65,17 +65,26 @@ const fits = (args: PromptArgs): boolean =>
     option => within(option.label, 1, 100) && within(option.description ?? '', 0, 500),
   )
 
-const argsFor = (id: string, question: Question): PromptArgs => ({
+const argsFor = (id: string, question: Question, options: readonly Option[]): PromptArgs => ({
   id,
   ...(question.header === '' ? {} : { title: oneLine(question.header) }),
   text: lines(question.question),
-  options: question.options.map(({ label, description }) => ({
+  options: options.map(({ label, description = '' }) => ({
     label: oneLine(label),
     ...(description === '' ? {} : { description: lines(description) }),
   })),
   multiple: question.multiSelect,
   allow_text: true,
 })
+
+/** The prompt that asks one question, or `undefined` when a box cannot show it. */
+const promptFor = (id: string, question: Question): Prompt | undefined => {
+  const { options } = question
+  if (options === undefined || beyondTheBox(question, options)) return undefined
+  const args = argsFor(id, question, options)
+
+  return fits(args) ? { question, args } : undefined
+}
 
 /**
  * The prompts that ask a call's questions in order, or `undefined` when any of
@@ -85,14 +94,11 @@ export const promptsFor = (
   callId: string,
   questions: readonly Question[],
 ): readonly Prompt[] | undefined => {
-  const prompts = questions.map((question, index) => ({
-    question,
-    args: argsFor(`${callId}:${String(index)}`, question),
-  }))
+  const prompts = questions
+    .map((question, index) => promptFor(`${callId}:${String(index)}`, question))
+    .filter(prompt => prompt !== undefined)
 
-  return prompts.every(({ question, args }) => !beyondTheBox(question) && fits(args))
-    ? prompts
-    : undefined
+  return prompts.length === questions.length ? prompts : undefined
 }
 
 /** The JSON in the last text block, where the engine puts a structured result. */
@@ -112,10 +118,10 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
 /** Whether `value` lists indexes of the question's options. */
 const isChosen = (question: Question, value: unknown): value is readonly number[] =>
   Array.isArray(value) &&
-  value.every(index => typeof index === 'number' && question.options[index] !== undefined)
+  value.every(index => typeof index === 'number' && question.options?.[index] !== undefined)
 
 const answerOf = (question: Question, chosen: readonly number[], text: string | null): Outcome => {
-  const answer = [...chosen.map(index => question.options[index]?.label), text]
+  const answer = [...chosen.map(index => question.options?.[index]?.label), text]
     .filter(part => part !== undefined && part !== null && part !== '')
     .join(', ')
 
