@@ -1,0 +1,147 @@
+import type { McpToolResult } from 'claude-code'
+import { textOf } from './result'
+
+/** A choice of a question, as Claude wrote it. */
+type Option = { readonly label: string; readonly description: string }
+
+/** A question of an `AskUserQuestion` call. */
+type Question = {
+  readonly question: string
+  readonly header: string
+  readonly multiSelect: boolean
+  readonly options: readonly Option[]
+}
+
+/** What `prompt-user` takes. */
+type PromptArgs = {
+  readonly id: string
+  readonly title?: string
+  readonly text: string
+  readonly options: readonly { readonly label: string; readonly description?: string }[]
+  readonly multiple: boolean
+  readonly allow_text: true
+}
+
+/** A question as Claude asked it, beside what flummux is sent for it. */
+type Prompt = { readonly question: Question; readonly args: PromptArgs }
+
+/** What a `prompt-user` result means for the question it asked. */
+type Outcome =
+  | { readonly kind: 'answered'; readonly answer: string }
+  | { readonly kind: 'unanswered' }
+  | { readonly kind: 'refused'; readonly notice: string }
+  | { readonly kind: 'failed' }
+
+/** How a `prompt-user` tool error starts when the `[agents]` policy refused it. */
+const DENIAL = 'client.prompt denied: '
+
+const FAILED: Outcome = { kind: 'failed' }
+const UNANSWERED: Outcome = { kind: 'unanswered' }
+
+/** Replaces the whitespace flummux would draw as U+FFFD, keeping line breaks. */
+const lines = (text: string): string => text.replaceAll('\r\n', '\n').replaceAll('\t', ' ')
+
+/** As `lines`, for the fields flummux draws on a single line. */
+const oneLine = (text: string): string => lines(text).replaceAll('\n', ' ')
+
+/** Whether `text` holds from `min` to `max` characters, as flummux counts them. */
+const within = (text: string, min: number, max: number): boolean => {
+  const { length } = Array.from(text)
+
+  return length >= min && length <= max
+}
+
+/** Whether a question uses what the box cannot show: a preview, or another kind of answer. */
+const beyondTheBox = (question: Question): boolean =>
+  ('kind' in question && question.kind !== undefined && question.kind !== 'choice') ||
+  question.options.some(option => 'preview' in option && option.preview !== undefined)
+
+const fits = (args: PromptArgs): boolean =>
+  within(args.text, 1, 2000) &&
+  within(args.title ?? '', 0, 64) &&
+  args.options.length >= 1 &&
+  args.options.length <= 9 &&
+  args.options.every(
+    option => within(option.label, 1, 100) && within(option.description ?? '', 0, 500),
+  )
+
+const argsFor = (id: string, question: Question): PromptArgs => ({
+  id,
+  ...(question.header === '' ? {} : { title: oneLine(question.header) }),
+  text: lines(question.question),
+  options: question.options.map(({ label, description }) => ({
+    label: oneLine(label),
+    ...(description === '' ? {} : { description: lines(description) }),
+  })),
+  multiple: question.multiSelect,
+  allow_text: true,
+})
+
+/**
+ * The prompts that ask a call's questions in order, or `undefined` when any of
+ * them cannot be shown in a box, so the whole call stays in Claude's dialog.
+ */
+export const promptsFor = (
+  callId: string,
+  questions: readonly Question[],
+): readonly Prompt[] | undefined => {
+  const prompts = questions.map((question, index) => ({
+    question,
+    args: argsFor(`${callId}:${String(index)}`, question),
+  }))
+
+  return prompts.every(({ question, args }) => !beyondTheBox(question) && fits(args))
+    ? prompts
+    : undefined
+}
+
+/** The JSON in the last text block, where the engine puts a structured result. */
+const jsonOf = (result: McpToolResult): unknown => {
+  const text = result.content.findLast(block => block.text !== undefined)?.text
+  if (text === undefined) return undefined
+  try {
+    return JSON.parse(text) as unknown
+  } catch {
+    return undefined
+  }
+}
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null
+
+/** Whether `value` lists indexes of the question's options. */
+const isChosen = (question: Question, value: unknown): value is readonly number[] =>
+  Array.isArray(value) &&
+  value.every(index => typeof index === 'number' && question.options[index] !== undefined)
+
+const answerOf = (question: Question, chosen: readonly number[], text: string | null): Outcome => {
+  const answer = [...chosen.map(index => question.options[index]?.label), text]
+    .filter(part => part !== undefined && part !== null && part !== '')
+    .join(', ')
+
+  return answer === '' ? UNANSWERED : { kind: 'answered', answer }
+}
+
+/**
+ * What a `prompt-user` result says about `question`. An answer is worded with
+ * the labels as Claude wrote them, not as they were sent to flummux.
+ */
+export const outcomeOf = (question: Question, result: McpToolResult): Outcome => {
+  if (result.isError) {
+    const text = textOf(result)
+
+    return text.startsWith(DENIAL)
+      ? { kind: 'refused', notice: `flummux did not show Claude's question: ${text}` }
+      : FAILED
+  }
+  const reply = jsonOf(result)
+  if (!isRecord(reply)) return FAILED
+  const { result: ended, chosen, text } = reply
+  if (ended === 'unanswered') return UNANSWERED
+
+  return ended === 'answered' &&
+    isChosen(question, chosen) &&
+    (typeof text === 'string' || text === null)
+    ? answerOf(question, chosen, text)
+    : FAILED
+}
