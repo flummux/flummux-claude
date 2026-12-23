@@ -2,6 +2,7 @@ import type { BuiltinToolInputs, EngineInterface, Frozen, Register } from 'claud
 import { attentionFollower, type Attention } from './attention'
 import { askInBox } from './box'
 import { SERVER, bridgeNotice } from './bridge'
+import { closingWith } from './closing'
 import { PULSE_SECONDS, highlightNotice } from './highlight'
 import { failureNotice, firstSight } from './notice'
 import { once } from './once'
@@ -142,11 +143,7 @@ export const register: Register = on => {
     const prompts = readablePrompts(e.tool_use_id, e.questions)
     if (prompts === undefined) return next(e)
 
-    const closing = new AbortController()
-    const close = (): void => {
-      closing.abort()
-    }
-    next.signal.addEventListener('abort', close)
+    const { signal, close } = closingWith(next.signal)
     const tell = (text: string | undefined): void => {
       toast($)(fresh(text))
     }
@@ -154,7 +151,7 @@ export const register: Register = on => {
     const mayAsk = waiting.expect(e.tool_use_id)
     try {
       const dialog = next(e)
-      const box = openBox($, session, { prompts, mayAsk, signal: closing.signal })
+      const box = openBox($, session, { prompts, mayAsk, signal })
       const answers = await Promise.race([dialog.then(none, none), box])
 
       return answers === undefined
