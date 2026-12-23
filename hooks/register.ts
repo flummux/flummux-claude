@@ -6,7 +6,7 @@ import { closingWith } from './closing'
 import { PULSE_SECONDS, highlightNotice } from './highlight'
 import { failureNotice, firstSight } from './notice'
 import { once } from './once'
-import { promptsFor, type Prompt } from './question'
+import { namedFor, promptsFor, type Prompt } from './question'
 import { verdicts } from './verdict'
 
 const toast =
@@ -61,6 +61,20 @@ type Asking = {
   readonly signal: AbortSignal
 }
 
+/** The prompts with the session's project named, or as they are when it cannot be read. */
+const named = async (
+  $: EngineInterface,
+  prompts: readonly Prompt[],
+): Promise<readonly Prompt[]> => {
+  try {
+    const root = await $.session.root()
+
+    return prompts.map(prompt => namedFor(root, prompt))
+  } catch {
+    return prompts
+  }
+}
+
 /**
  * The answers given in flummux's box, or `undefined` when it gave none or none
  * can show. It never rejects: the dialog is there whatever fails here.
@@ -77,7 +91,7 @@ const openBox = async (
     if (!bridge.isConnected) return undefined
     const { answers, notice } = await askInBox(
       async (tool, args) => $.mcp.call(bridge.server, tool, args),
-      prompts,
+      await named($, prompts),
       signal,
     )
     tell(notice)

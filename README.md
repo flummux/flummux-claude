@@ -19,11 +19,12 @@ lets Claude drive flummux through `flummux mcp`.
   session.
 - When Claude, running interactively inside a flummux pane, asks you a
   question, the mod also asks flummux to show it in a floating box, so you can
-  answer from the window you are in. The first answer wins, in the box or in
-  Claude's own dialog, and closes the other. Escape closes the box and leaves
-  the question in Claude's pane; on a later question of a call, it also loses
-  the answers already given in the box. Questions the box cannot show, such as
-  those with previews, stay in Claude's dialog.
+  answer from the window you are in. The box names the project's folder, so you
+  can tell which session asks. The first answer wins, in the box or in Claude's
+  own dialog, and closes the other. Escape closes the box and leaves the
+  question in Claude's pane; on a later question of a call, it also loses the
+  answers already given in the box. Questions the box cannot show, such as those
+  with previews, stay in Claude's dialog.
 
 ### Letting Claude highlight its own pane
 

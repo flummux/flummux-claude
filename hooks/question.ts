@@ -51,6 +51,9 @@ const within = (text: string, min: number, max: number): boolean => {
   return length >= min && length <= max
 }
 
+/** The most characters flummux takes in a title. */
+const TITLE_MAX = 64
+
 /** Whether a question uses what the box cannot show: a preview, or another kind of answer. */
 const beyondTheBox = (question: Question, options: readonly Option[]): boolean =>
   ('kind' in question && question.kind !== undefined && question.kind !== 'choice') ||
@@ -58,7 +61,7 @@ const beyondTheBox = (question: Question, options: readonly Option[]): boolean =
 
 const fits = (args: PromptArgs): boolean =>
   within(args.text, 1, 2000) &&
-  within(args.title ?? '', 0, 64) &&
+  within(args.title ?? '', 0, TITLE_MAX) &&
   args.options.length >= 1 &&
   args.options.length <= 9 &&
   args.options.every(
@@ -110,6 +113,30 @@ export const promptsFor = (
     .filter(prompt => prompt !== undefined)
 
   return prompts.length === questions.length ? prompts : undefined
+}
+
+/** `name` in at most `room` characters, ending in `…` when it is cut. */
+const cutTo = (room: number, name: string): string =>
+  within(name, 0, room)
+    ? name
+    : `${Array.from(name)
+        .slice(0, room - 1)
+        .join('')}…`
+
+/**
+ * The prompt with the project that asks named before its title. The project is
+ * the last folder of `root`, cut where the title would grow too long. A root
+ * with no folder name, or a title that leaves no room, changes nothing.
+ */
+export const namedFor = (root: string, prompt: Prompt): Prompt => {
+  const project = oneLine(root.split('/').findLast(folder => folder !== '') ?? '')
+  const { title } = prompt.args
+  const suffix = title === undefined ? '' : ` · ${title}`
+  const room = TITLE_MAX - Array.from(suffix).length
+
+  return project === '' || room <= 1
+    ? prompt
+    : { ...prompt, args: { ...prompt.args, title: cutTo(room, project) + suffix } }
 }
 
 /** The JSON in the last text block, where the engine puts a structured result. */

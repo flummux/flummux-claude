@@ -32,15 +32,27 @@ type World = {
   /** What flummux's box answers. Left out, it stays open. */
   readonly box?: BoxReply
   readonly env?: Readonly<Record<string, string>>
+  /** Reads the project's folder. */
+  readonly root?: () => string
 }
 
 /** Claude's dialog and flummux beneath the mod, recording what reaches them. */
-const world = (on: On, { dialog = DIALOG, box, env = { FLUMMUX_PANE: '%3' } }: World = {}) => {
+const world = (
+  on: On,
+  {
+    dialog = DIALOG,
+    box,
+    env = { FLUMMUX_PANE: '%3' },
+    root = () => '/work/flummux-claude',
+  }: World = {},
+) => {
   const clock = mock.clock(on)
   mock.env(on, env)
   const dialogs: string[] = []
   const calls: unknown[] = []
+  const titles: unknown[] = []
   const toasts: string[] = []
+  on('session.root', () => ({ value: root() }))
   on('tool.call', { tool: 'AskUserQuestion' }, async (_, e) => {
     dialogs.push(e.tool_use_id)
     await clock.sleep(DIALOG_MS)
@@ -50,6 +62,7 @@ const world = (on: On, { dialog = DIALOG, box, env = { FLUMMUX_PANE: '%3' } }: W
   on('mcp.call', async (_, e) => {
     calls.push([e.server, e.tool, e.args['id']])
     if (e.tool !== 'prompt-user') return said('{}')
+    titles.push(e.args['title'])
 
     return box ?? new Promise<BoxReply>(() => undefined)
   })
@@ -59,7 +72,7 @@ const world = (on: On, { dialog = DIALOG, box, env = { FLUMMUX_PANE: '%3' } }: W
     return { value: undefined }
   })
 
-  return { clock, dialogs, calls, toasts }
+  return { clock, dialogs, calls, titles, toasts }
 }
 
 const ask = async ($: Engine, question = QUESTION, id = 'q') =>
@@ -98,6 +111,29 @@ test('the box answers first', async ($, on) => {
   })
   expect(dialogs).toEqual(['q'])
   expect(calls).toEqual([ASKED])
+})
+
+test('the box names the project', async ($, on) => {
+  const { titles } = world(on, { box: BLUE })
+  connected(on)
+  await $.session.start(START_INPUT)
+  await ask($)
+
+  expect(titles).toEqual(['flummux-claude · Colour'])
+})
+
+test('a project that cannot be read leaves the title as it was', async ($, on) => {
+  const { titles } = world(on, {
+    box: BLUE,
+    root: () => {
+      throw new Error('no root')
+    },
+  })
+  connected(on)
+  await $.session.start(START_INPUT)
+
+  expect((await ask($)).result).toMatchObject({ answers: { 'Which colour?': 'Blue' } })
+  expect(titles).toEqual(['Colour'])
 })
 
 test('an answer from the box keeps fields the types do not list', async ($, on) => {

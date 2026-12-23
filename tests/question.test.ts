@@ -1,6 +1,6 @@
 import type { McpToolResult } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
-import { outcomeOf, promptsFor } from '../hooks/question'
+import { namedFor, outcomeOf, promptsFor, type Prompt } from '../hooks/question'
 
 const COLOUR = {
   question: 'Which colour?',
@@ -207,5 +207,67 @@ test('the last text block is the one read', () => {
   expect(outcomeOf(single, { content, isError: false })).toEqual({
     kind: 'answered',
     answer: 'Blue',
+  })
+})
+
+const ROOT = '/work/flummux-claude'
+
+/** The prompt that asks `COLOUR` under `title`, or under none when it is empty. */
+const titled = (title: string): Prompt => {
+  const prompt = promptsFor('t', [{ ...COLOUR, header: title }])?.[0]
+  if (prompt === undefined) throw new Error(`no box can show the title ${title}`)
+
+  return prompt
+}
+
+const titleIn = (root: string, title: string): string | undefined =>
+  namedFor(root, titled(title)).args.title
+
+test('the project is named before the title', () => {
+  expect(titleIn(ROOT, 'Colour')).toBe('flummux-claude · Colour')
+  expect(titleIn(`${ROOT}/`, 'Colour')).toBe('flummux-claude · Colour')
+})
+
+test('without a title the project is the title', () => {
+  expect(titleIn(ROOT, '')).toBe('flummux-claude')
+  expect(titleIn(`/work/${'x'.repeat(65)}`, '')).toBe(`${'x'.repeat(63)}…`)
+})
+
+test('a root without a folder name changes nothing', () => {
+  const prompts = [titled('Colour'), titled('')]
+  expect(prompts.map(prompt => namedFor('/', prompt))).toStrictEqual(prompts)
+  expect(prompts.map(prompt => namedFor('', prompt))).toStrictEqual(prompts)
+})
+
+test('a project name is cleaned as a title is', () => {
+  expect(titleIn('/work/a\tb\nc', 'Colour')).toBe('a b c · Colour')
+})
+
+test('a project name that does not fit is cut to fill the title', () => {
+  const longest = 'x'.repeat(55)
+  expect(titleIn(`/work/${longest}`, 'Colour')).toBe(`${longest} · Colour`)
+  const cut = titleIn(`/work/${longest}x`, 'Colour')
+  expect(cut).toBe(`${'x'.repeat(54)}… · Colour`)
+  expect(cut).toHaveLength(64)
+})
+
+test('a cut project name keeps its emoji whole', () => {
+  expect(titleIn(`/work/${'😀'.repeat(56)}`, 'Colour')).toBe(`${'😀'.repeat(54)}… · Colour`)
+})
+
+test("a project name never cuts Claude's own title", () => {
+  const full = 'x'.repeat(64)
+  expect(titleIn(ROOT, full)).toBe(full)
+  const roomForOne = 'x'.repeat(60)
+  expect(titleIn(ROOT, roomForOne)).toBe(roomForOne)
+  const roomForTwo = 'x'.repeat(59)
+  expect(titleIn(ROOT, roomForTwo)).toBe(`f… · ${roomForTwo}`)
+})
+
+test('naming the project changes only the title', () => {
+  const prompt = titled('Colour')
+  expect(namedFor(ROOT, prompt)).toStrictEqual({
+    question: prompt.question,
+    args: { ...prompt.args, title: 'flummux-claude · Colour' },
   })
 })
