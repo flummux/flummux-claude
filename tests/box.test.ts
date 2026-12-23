@@ -145,8 +145,7 @@ test('a withdrawal that fails is ignored', async () => {
 
 test('a call that throws at once neither rejects the box nor leaves a listener', async () => {
   const calls: string[] = []
-  // eslint-disable-next-line @typescript-eslint/promise-function-async -- it must throw, not reject
-  const call = (tool: string): Promise<McpToolResult> => {
+  const call = (tool: string): never => {
     calls.push(tool)
     throw new Error('not connected')
   }
