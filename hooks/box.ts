@@ -12,6 +12,13 @@ type BoxResult = {
   readonly notice?: string
 }
 
+/**
+ * How many seconds one call waits for an answer. It stays under the two minutes
+ * after which Claude Code, by default, moves an MCP call to a background task,
+ * whose result never reaches the mod.
+ */
+const WAIT_SECONDS = 90
+
 type Answer = readonly [question: string, answer: string]
 
 /** Takes a prompt's box down. A box that cannot be taken down is left as it is. */
@@ -23,16 +30,31 @@ const withdraw = async (call: Call, id: string): Promise<void> => {
   }
 }
 
-/** What flummux says about one prompt. A call that throws or rejects has failed. */
-const reply = async (call: Call, prompt: Prompt): Promise<Outcome> => {
+/**
+ * What flummux says about one prompt, asked for in one call after another while
+ * it is pending and `signal` has not aborted. A call that throws or rejects has
+ * failed.
+ */
+const reply = async (
+  call: Call,
+  { question, args }: Prompt,
+  signal: AbortSignal,
+): Promise<Outcome> => {
+  const wait = async (tool: string, sent: Record<string, unknown>): Promise<Outcome> => {
+    const outcome = outcomeOf(question, await call(tool, { ...sent, wait: WAIT_SECONDS }))
+
+    return outcome.kind === 'pending' && !signal.aborted
+      ? wait('await-prompt', { id: args.id })
+      : outcome
+  }
   try {
-    return outcomeOf(prompt.question, await call('prompt-user', prompt.args))
+    return await wait('prompt-user', args)
   } catch {
     return { kind: 'failed' }
   }
 }
 
-/** Asks one prompt, withdrawing it if `signal` aborts or its call fails while it may be up. */
+/** Asks one prompt, withdrawing it if `signal` aborts or a call for it fails while it may be up. */
 const ask = async (call: Call, prompt: Prompt, signal: AbortSignal): Promise<Outcome> => {
   const { id } = prompt.args
   const close = (): void => {
@@ -40,7 +62,7 @@ const ask = async (call: Call, prompt: Prompt, signal: AbortSignal): Promise<Out
   }
   signal.addEventListener('abort', close, { once: true })
   try {
-    const outcome = await reply(call, prompt)
+    const outcome = await reply(call, prompt, signal)
     if (outcome.kind === 'failed' && !signal.aborted) close()
 
     return outcome

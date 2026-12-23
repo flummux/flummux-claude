@@ -25,12 +25,15 @@ const said = (text: string, isError = false): BoxReply => ({
 })
 
 const BLUE = said(JSON.stringify({ result: 'answered', chosen: [1], text: null }))
+const PENDING = said(JSON.stringify({ result: 'pending' }))
 const DISMISSED = said(JSON.stringify({ result: 'unanswered', reason: 'dismissed' }))
 
 type World = {
   readonly dialog?: DialogReply
   /** What flummux's box answers. Left out, it stays open. */
   readonly box?: BoxReply
+  /** What flummux says when the mod waits on for a pending question. */
+  readonly waited?: BoxReply
   readonly env?: Readonly<Record<string, string>>
   /** Reads the project's folder. */
   readonly root?: () => string
@@ -42,6 +45,7 @@ const world = (
   {
     dialog = DIALOG,
     box,
+    waited = said('{}'),
     env = { FLUMMUX_PANE: '%3' },
     root = () => '/work/flummux-claude',
   }: World = {},
@@ -61,6 +65,7 @@ const world = (
   })
   on('mcp.call', async (_, e) => {
     calls.push([e.server, e.tool, e.args['id']])
+    if (e.tool === 'await-prompt') return waited
     if (e.tool !== 'prompt-user') return said('{}')
     titles.push(e.args['title'])
 
@@ -111,6 +116,15 @@ test('the box answers first', async ($, on) => {
   })
   expect(dialogs).toEqual(['q'])
   expect(calls).toEqual([ASKED])
+})
+
+test('a question that was pending is still answered from the box', async ($, on) => {
+  const { calls } = world(on, { box: PENDING, waited: BLUE })
+  connected(on)
+  await $.session.start(START_INPUT)
+
+  expect((await ask($)).result).toMatchObject({ answers: { 'Which colour?': 'Blue' } })
+  expect(calls).toEqual([ASKED, [SERVER, 'await-prompt', 'q:0']])
 })
 
 test('the box names the project', async ($, on) => {

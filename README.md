@@ -11,7 +11,9 @@ lets Claude drive flummux through `flummux mcp`.
   The tools and what each may do are in flummux's
   [docs/mcp.md](https://github.com/flummux/flummux/blob/main/docs/mcp.md).
 - At session start it checks that the bridge connected, and says why in a
-  toast when it did not (for example when `flummux` is not on `PATH`).
+  toast when it did not (for example when `flummux` is not on `PATH`). After a
+  failed connection Claude Code waits 15 minutes before it tries the bridge
+  again, also in new sessions; Reconnect in `/mcp` tries at once.
 - When Claude runs inside a flummux pane, it asks flummux to pulse that
   pane's border when it needs you: for 3 seconds when a turn ends, and for 10
   when a prompt (a permission, a question) waits on your answer. A dialog you
@@ -24,7 +26,9 @@ lets Claude drive flummux through `flummux mcp`.
   own dialog, and closes the other. Escape closes the box and leaves the
   question in Claude's pane; on a later question of a call, it also loses the
   answers already given in the box. Questions the box cannot show, such as those
-  with previews, stay in Claude's dialog.
+  with previews, stay in Claude's dialog. If `askUserQuestionTimeout` is set in
+  Claude Code, its dialog gives up after that time and takes the box with it,
+  also while you are typing in the box.
 
 ### Letting Claude highlight its own pane
 
@@ -60,7 +64,7 @@ command line, which that policy does not govern: see [SECURITY.md](SECURITY.md).
 
 flummux, built with its default `mcp` feature, on Claude Code's `PATH`. The
 mod's hooks need Claude Code 2.1.353 or later. The floating box needs a
-flummux whose bridge has the `prompt-user` tool: without it, questions stay in
+flummux whose bridge has the `await-prompt` tool: without it, questions stay in
 Claude's dialog.
 
 ## Development

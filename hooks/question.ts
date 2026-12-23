@@ -12,7 +12,7 @@ type Question = {
   readonly options?: readonly Option[]
 }
 
-/** What `prompt-user` takes. */
+/** What `prompt-user` takes, but for how long to wait. */
 type PromptArgs = {
   readonly id: string
   readonly title?: string
@@ -25,18 +25,21 @@ type PromptArgs = {
 /** A question as Claude asked it, beside what flummux is sent for it. */
 export type Prompt = { readonly question: Question; readonly args: PromptArgs }
 
-/** What a `prompt-user` result means for the question it asked. */
+/** What a `prompt-user` or `await-prompt` result means for the question it is about. */
 export type Outcome =
   | { readonly kind: 'answered'; readonly answer: string }
   | { readonly kind: 'unanswered' }
+  /** The question is still open, and can be waited for again. */
+  | { readonly kind: 'pending' }
   | { readonly kind: 'refused'; readonly notice: string }
   | { readonly kind: 'failed' }
 
-/** How a `prompt-user` tool error starts when the `[agents]` policy refused it. */
+/** How a tool error starts when the `[agents]` policy refused it. */
 const DENIAL = 'client.prompt denied: '
 
 const FAILED: Outcome = { kind: 'failed' }
 const UNANSWERED: Outcome = { kind: 'unanswered' }
+const PENDING: Outcome = { kind: 'pending' }
 
 /** Replaces the whitespace flummux would draw as U+FFFD, keeping line breaks. */
 const lines = (text: string): string => text.replaceAll('\r\n', '\n').replaceAll('\t', ' ')
@@ -167,8 +170,9 @@ const answerOf = (question: Question, chosen: readonly number[], text: string | 
 }
 
 /**
- * What a `prompt-user` result says about `question`. An answer is worded with
- * the labels as Claude wrote them, not as they were sent to flummux.
+ * What a `prompt-user` or `await-prompt` result says about `question`. An
+ * answer is worded with the labels as Claude wrote them, not as they were sent
+ * to flummux.
  */
 export const outcomeOf = (question: Question, result: McpToolResult): Outcome => {
   if (result.isError) {
@@ -182,6 +186,7 @@ export const outcomeOf = (question: Question, result: McpToolResult): Outcome =>
   if (!isRecord(reply)) return FAILED
   const { result: ended, chosen, text } = reply
   if (ended === 'unanswered') return UNANSWERED
+  if (ended === 'pending') return PENDING
 
   return ended === 'answered' &&
     isChosen(question, chosen) &&

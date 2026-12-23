@@ -176,6 +176,10 @@ test('a question that ended without an answer is unanswered', () => {
   )
 })
 
+test('a question that has not ended yet is pending', () => {
+  expect(outcomeOf(single, json({ result: 'pending' }))).toStrictEqual({ kind: 'pending' })
+})
+
 test('only a policy refusal is told', () => {
   const denied = 'client.prompt denied: not in [agents] allow'
   expect(outcomeOf(single, error(denied))).toEqual({
