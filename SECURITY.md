@@ -19,6 +19,10 @@ The mod starts `flummux mcp`, the `flummux` found on Claude Code's `PATH`,
 as an MCP server, and checks at session start that it connected. Claude then
 drives flummux through that bridge's tools, and through nothing else.
 
+In an interactive session inside a flummux pane, the mod itself sends Claude's
+questions, with their options, to flummux through the same bridge, and returns
+the answers you give in flummux's box to Claude.
+
 Every decision about what Claude may do in flummux is flummux's: the server's
 `[agents]` policy governs each tool call, and the mod never widens it. What
 that policy promises, and what it does not, is in flummux's own

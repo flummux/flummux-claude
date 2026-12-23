@@ -1,8 +1,10 @@
-import type { EngineInterface, Register } from 'claude-code'
+import type { BuiltinToolInputs, EngineInterface, Frozen, Register } from 'claude-code'
 import { attentionFollower, type Attention } from './attention'
+import { askInBox } from './box'
 import { SERVER, bridgeNotice } from './bridge'
 import { PULSE_SECONDS, highlightNotice } from './highlight'
 import { failureNotice, firstSight } from './notice'
+import { promptsFor, type Prompt } from './question'
 
 const toast =
   ($: EngineInterface) =>
@@ -35,13 +37,61 @@ const once = <T>(): Once<T> => {
   return { value, settle }
 }
 
+type Questions = BuiltinToolInputs['AskUserQuestion']['questions']
+
+/** The questions as an answer carries them: every field kept, in arrays of their own. */
+const copyOf = (questions: Frozen<Questions>): Questions =>
+  questions.map(question => ({
+    ...question,
+    options: question.options.map(option => ({ ...option })),
+  }))
+
+const none = (): undefined => undefined
+
+type Session = {
+  /** Whether a person is at the prompt, known once the session started. */
+  readonly isInteractive: Promise<boolean>
+  /** Tells the person a notice, once. */
+  readonly tell: (text: string | undefined) => void
+}
+
+/**
+ * The answers given in flummux's box, or `undefined` when it gave none or none
+ * can show. It never rejects: the dialog is there whatever fails here.
+ */
+const openBox = async (
+  $: EngineInterface,
+  { isInteractive, tell }: Session,
+  prompts: readonly Prompt[],
+  signal: AbortSignal,
+): Promise<Readonly<Record<string, string>> | undefined> => {
+  try {
+    if (!(await isInteractive)) return undefined
+    if ((await $.env.get('FLUMMUX_PANE')) === undefined) return undefined
+    const bridge = await $.mcp.connect(SERVER)
+    if (!bridge.isConnected) return undefined
+    const { answers, notice } = await askInBox(
+      async (tool, args) => $.mcp.call(bridge.server, tool, args),
+      prompts,
+      signal,
+    )
+    tell(notice)
+
+    return answers
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * Registers the mod's hooks. The `flummux mcp` server itself comes from
  * `mcp/servers.json`. At session start the mod checks that it connected and
  * tells the person in a toast when it did not, without holding up the start.
  * It follows what the session is doing and, in an interactive session, asks
  * flummux to highlight Claude's own pane whenever a turn ends or a prompt
- * waits on the person.
+ * waits on the person. In such a session inside a flummux pane it also shows
+ * Claude's questions in a flummux box beside Claude's own dialog, and takes
+ * whichever answer comes first.
  */
 export const register: Register = on => {
   const fresh = firstSight()
@@ -73,5 +123,31 @@ export const register: Register = on => {
     }
 
     return next(e)
+  })
+
+  on('tool.call', { tool: 'AskUserQuestion' }, async ($, e, next) => {
+    const prompts = promptsFor(e.tool_use_id, e.questions)
+    if (prompts === undefined) return next(e)
+
+    const closing = new AbortController()
+    const close = (): void => {
+      closing.abort()
+    }
+    next.signal.addEventListener('abort', close)
+    const dialog = next(e)
+    const tell = (text: string | undefined): void => {
+      toast($)(fresh(text))
+    }
+    const session = { isInteractive: interactive.value, tell }
+    const box = openBox($, session, prompts, closing.signal)
+    try {
+      const answers = await Promise.race([dialog.then(none, none), box])
+
+      return answers === undefined
+        ? await dialog
+        : { result: { questions: copyOf(e.questions), answers } }
+    } finally {
+      close()
+    }
   })
 }

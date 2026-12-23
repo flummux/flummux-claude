@@ -1,0 +1,234 @@
+import type { McpToolResult, On } from 'claude-code'
+import { expect, mock, test, type Engine } from 'claude-code/testing'
+import { START_INPUT, connected } from './support'
+
+const QUESTION = {
+  question: 'Which colour?',
+  header: 'Colour',
+  multiSelect: false,
+  options: [
+    { label: 'Red', description: 'Warm' },
+    { label: 'Blue', description: 'Cool' },
+  ],
+}
+
+const DIALOG = { result: { questions: [QUESTION], answers: { 'Which colour?': 'Red' } } }
+
+/** How long the person takes to answer Claude's dialog, on the mocked clock. */
+const DIALOG_MS = 1000
+
+type DialogReply = typeof DIALOG | { deny: string }
+type BoxReply = { value: McpToolResult } | { deny: string }
+
+const said = (text: string, isError = false): BoxReply => ({
+  value: { content: [{ type: 'text', text }], isError },
+})
+
+const BLUE = said(JSON.stringify({ result: 'answered', chosen: [1], text: null }))
+const DISMISSED = said(JSON.stringify({ result: 'unanswered', reason: 'dismissed' }))
+
+type World = {
+  readonly dialog?: DialogReply
+  /** What flummux's box answers. Left out, it stays open. */
+  readonly box?: BoxReply
+  readonly env?: Readonly<Record<string, string>>
+}
+
+/** Claude's dialog and flummux beneath the mod, recording what reaches them. */
+const world = (on: On, { dialog = DIALOG, box, env = { FLUMMUX_PANE: '%3' } }: World = {}) => {
+  const clock = mock.clock(on)
+  mock.env(on, env)
+  const dialogs: string[] = []
+  const calls: unknown[] = []
+  const toasts: string[] = []
+  on('tool.call', { tool: 'AskUserQuestion' }, async (_, e) => {
+    dialogs.push(e.tool_use_id)
+    await clock.sleep(DIALOG_MS)
+
+    return dialog
+  })
+  on('mcp.call', async (_, e) => {
+    calls.push([e.server, e.tool, e.args['id']])
+    if (e.tool !== 'prompt-user') return said('{}')
+
+    return box ?? new Promise<BoxReply>(() => undefined)
+  })
+  on('ui.toast', (_, e) => {
+    toasts.push(e.text)
+
+    return { value: undefined }
+  })
+
+  return { clock, dialogs, calls, toasts }
+}
+
+const ask = async ($: Engine, question = QUESTION, id = 'q') =>
+  $.tool.call({ tool: 'AskUserQuestion', tool_use_id: id, questions: [question] })
+
+/** Asks and lets flummux do all it will before the person answers the dialog. */
+const askInDialog = async (
+  $: Engine,
+  { clock }: ReturnType<typeof world>,
+  question = QUESTION,
+  id = 'q',
+) => {
+  const asking = ask($, question, id)
+  await clock.settle()
+  await clock.advance(DIALOG_MS)
+  const answer = await asking
+  await clock.settle()
+
+  return answer
+}
+
+const SERVER = 'plugin:flummux:flummux'
+const ASKED = [SERVER, 'prompt-user', 'q:0']
+const WITHDRAWN = [SERVER, 'withdraw-prompt', 'q:0']
+
+test('the box answers first', async ($, on) => {
+  const { clock, dialogs, calls } = world(on, { box: BLUE })
+  connected(on)
+  await $.session.start(START_INPUT)
+  const answer = await ask($)
+  await clock.settle()
+
+  expect(answer.result).toEqual({
+    questions: [QUESTION],
+    answers: { 'Which colour?': 'Blue' },
+  })
+  expect(dialogs).toEqual(['q'])
+  expect(calls).toEqual([ASKED])
+})
+
+test('an answer from the box keeps fields the types do not list', async ($, on) => {
+  world(on, { box: BLUE })
+  connected(on)
+  await $.session.start(START_INPUT)
+  const question = {
+    ...QUESTION,
+    note: 'kept',
+    options: QUESTION.options.map(option => ({ ...option, tag: option.label })),
+  }
+
+  expect((await ask($, question)).result).toEqual({
+    questions: [question],
+    answers: { 'Which colour?': 'Blue' },
+  })
+})
+
+test('the dialog answers first', async ($, on) => {
+  const beneath = world(on)
+  connected(on)
+  await $.session.start(START_INPUT)
+
+  expect(await askInDialog($, beneath)).toMatchObject(DIALOG)
+  expect(beneath.calls).toEqual([ASKED, WITHDRAWN])
+})
+
+test('a dismissed box leaves the dialog open', async ($, on) => {
+  const beneath = world(on, { box: DISMISSED })
+  connected(on)
+  await $.session.start(START_INPUT)
+
+  expect(await askInDialog($, beneath)).toMatchObject(DIALOG)
+  expect(beneath.dialogs).toEqual(['q'])
+  expect(beneath.calls).toEqual([ASKED])
+})
+
+test('a refused dialog is returned as it is', async ($, on) => {
+  const beneath = world(on, { dialog: { deny: 'no' } })
+  connected(on)
+  await $.session.start(START_INPUT)
+
+  expect((await askInDialog($, beneath)).deny).toBe('no')
+  expect(beneath.calls).toEqual([ASKED, WITHDRAWN])
+})
+
+test('a policy refusal is toasted once a session', async ($, on) => {
+  const beneath = world(on, { box: said('client.prompt denied: no', true) })
+  connected(on)
+  await $.session.start(START_INPUT)
+
+  expect(await askInDialog($, beneath, QUESTION, 'a')).toMatchObject(DIALOG)
+  expect(await askInDialog($, beneath, QUESTION, 'b')).toMatchObject(DIALOG)
+  expect(beneath.calls).toEqual([
+    [SERVER, 'prompt-user', 'a:0'],
+    [SERVER, 'prompt-user', 'b:0'],
+  ])
+  expect(beneath.toasts).toEqual([
+    "flummux did not show Claude's question: client.prompt denied: no",
+  ])
+})
+
+test('an old flummux changes nothing', async ($, on) => {
+  const beneath = world(on, { box: { deny: 'unknown tool' } })
+  connected(on)
+  await $.session.start(START_INPUT)
+
+  expect(await askInDialog($, beneath)).toMatchObject(DIALOG)
+  expect(beneath.toasts).toEqual([])
+})
+
+/** Asks once where no box may show: the dialog answers and flummux hears nothing. */
+const expectNoBox = async (
+  $: Engine,
+  beneath: ReturnType<typeof world>,
+  question = QUESTION,
+): Promise<void> => {
+  expect(await askInDialog($, beneath, question)).toMatchObject(DIALOG)
+  expect(beneath.dialogs).toEqual(['q'])
+  expect(beneath.calls).toEqual([])
+}
+
+test('a bridge that is down changes nothing', async ($, on) => {
+  const beneath = world(on)
+  on('mcp.connect', () => ({
+    value: { isConnected: false, reason: 'disabled', message: 'turned off' },
+  }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  await $.session.start(START_INPUT)
+
+  await expectNoBox($, beneath)
+  expect(beneath.toasts).toEqual([])
+})
+
+test('a connection that fails is told at the session start only', async ($, on) => {
+  const beneath = world(on)
+  on('mcp.connect', () => ({ deny: 'not here' }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  await $.session.start(START_INPUT)
+  await beneath.clock.settle()
+  const told = [...beneath.toasts]
+
+  await expectNoBox($, beneath)
+  expect(told).toHaveLength(1)
+  expect(beneath.toasts).toEqual(told)
+})
+
+test('a session outside a flummux pane shows no box', async ($, on) => {
+  const beneath = world(on, { env: {} })
+  connected(on)
+  await $.session.start(START_INPUT)
+
+  await expectNoBox($, beneath)
+})
+
+test('a headless session shows no box', async ($, on) => {
+  const beneath = world(on)
+  connected(on)
+  await $.session.start({ ...START_INPUT, surface: null, isInteractive: false })
+
+  await expectNoBox($, beneath)
+})
+
+test('a question with a preview shows no box', async ($, on) => {
+  const beneath = world(on)
+  connected(on)
+  await $.session.start(START_INPUT)
+  const options = QUESTION.options.map(option => ({ ...option, preview: 'x' })).slice(0, 1)
+
+  await expectNoBox($, beneath, {
+    ...QUESTION,
+    options: [...options, ...QUESTION.options.slice(1)],
+  })
+})

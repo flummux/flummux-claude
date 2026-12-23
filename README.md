@@ -17,6 +17,12 @@ lets Claude drive flummux through `flummux mcp`.
   when a prompt (a permission, a question) waits on your answer. A dialog you
   opened yourself is not highlighted, and neither is a headless (`claude -p`)
   session.
+- When Claude, running interactively inside a flummux pane, asks you a
+  question, the mod also asks flummux to show it in a floating box, so you can
+  answer from the window you are in. The first answer wins, in the box or in
+  Claude's own dialog, and closes the other. Escape closes the box and leaves
+  the question in Claude's pane. Questions the box cannot show, such as those
+  with previews, stay in Claude's dialog.
 
 ### Letting Claude highlight its own pane
 
@@ -32,6 +38,18 @@ allow = ["pane.highlight"]
 That lets an agent highlight any pane, not only its own, at most 5 times a
 minute, and flummux warns about the grant when it loads the config.
 
+### Letting Claude ask in a floating box
+
+flummux denies this by default too, and the mod says so once a session. To
+allow it, add `client.prompt` to `allow`, here beside the highlight:
+
+```toml
+[agents]
+allow = ["pane.highlight", "client.prompt"]
+```
+
+That lets any agent on that flummux server open such a box, not only Claude.
+
 What Claude may do is decided by flummux's `[agents]` policy, never by the
 mod. Inside a flummux pane, Claude's Bash tool can also reach the `flummux`
 command line, which that policy does not govern: see [SECURITY.md](SECURITY.md).
@@ -39,7 +57,9 @@ command line, which that policy does not govern: see [SECURITY.md](SECURITY.md).
 ## Requirements
 
 flummux, built with its default `mcp` feature, on Claude Code's `PATH`. The
-mod's hooks need Claude Code 2.1.333 or later.
+mod's hooks need Claude Code 2.1.333 or later. The floating box needs a
+flummux whose bridge has the `prompt-user` tool: without it, questions stay in
+Claude's dialog.
 
 ## Development
 
