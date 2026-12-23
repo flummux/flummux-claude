@@ -52,7 +52,7 @@ type Session = {
   readonly tell: (text: string | undefined) => void
 }
 
-/** A call's questions, as the box is to show them. */
+/** The prompts for a call's questions, before the project is named. */
 type Asking = {
   readonly prompts: readonly Prompt[]
   /** Whether Claude Code lets the call be asked. Pending until it has decided. */
