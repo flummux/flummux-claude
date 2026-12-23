@@ -37,17 +37,17 @@ const replies =
 /** A `call` that records what it is asked and answers each call that waits in turn. */
 const flummux = (...waits: readonly Reply[]) => {
   const calls: (readonly [string, unknown])[] = []
-  const waited: unknown[] = []
+  const sent: unknown[] = []
   const queue = [...waits]
   const call = async (tool: string, args: Record<string, unknown>) => {
     calls.push([tool, args['id']])
     if (tool === 'withdraw-prompt') return Promise.resolve(result('{}'))
-    waited.push(args['wait'])
+    sent.push(args)
 
     return queue.shift()?.() ?? Promise.resolve(result('{}'))
   }
 
-  return { calls, waited, call }
+  return { calls, sent, call }
 }
 
 /** A call left open until the test answers or fails it. */
@@ -203,12 +203,13 @@ test('a call that throws at once neither rejects the box nor leaves a listener',
 })
 
 test('a pending prompt is waited for until it is answered', async () => {
-  const { calls, waited, call } = flummux(replies(PENDING), replies(PENDING), replies(answer(1)))
+  const { calls, sent, call } = flummux(replies(PENDING), replies(PENDING), replies(answer(1)))
   expect(await askInBox(call, PROMPTS.slice(0, 1), open())).toStrictEqual({
     answers: { 'First?': 'B' },
   })
   expect(calls).toEqual([ASKED, WAITED, WAITED])
-  expect(waited).toEqual([90, 90, 90])
+  const again = { id: 't:0', wait: 90 }
+  expect(sent).toStrictEqual([{ ...PROMPTS[0]?.args, wait: 90 }, again, again])
 })
 
 test('the next prompt is asked only after a pending one is answered', async () => {
