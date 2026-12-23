@@ -1,5 +1,6 @@
 import type { McpToolResult } from 'claude-code'
 import type { Attention } from './attention'
+import { textOf } from './result'
 
 /**
  * How long, in seconds, flummux pulses the pane for each reason. The MCP tool
@@ -15,12 +16,6 @@ export const PULSE_SECONDS: Readonly<Record<Attention, number>> = {
  * minute, and a session that does not run inside a flummux pane.
  */
 const QUIET = ['highlight at most', 'no target pane']
-
-const textOf = (result: McpToolResult): string =>
-  result.content
-    .map(block => block.text)
-    .filter(text => text !== undefined)
-    .join(' ')
 
 /**
  * What a `highlight-pane` result tells the person, or `undefined` when it

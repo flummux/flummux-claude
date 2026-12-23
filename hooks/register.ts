@@ -1,8 +1,13 @@
-import type { EngineInterface, Register } from 'claude-code'
+import type { BuiltinToolInputs, EngineInterface, Frozen, Register } from 'claude-code'
 import { attentionFollower, type Attention } from './attention'
+import { askInBox } from './box'
 import { SERVER, bridgeNotice } from './bridge'
+import { closingWith } from './closing'
 import { PULSE_SECONDS, highlightNotice } from './highlight'
 import { failureNotice, firstSight } from './notice'
+import { once } from './once'
+import { namedFor, promptsFor, type Prompt } from './question'
+import { verdicts } from './verdict'
 
 const toast =
   ($: EngineInterface) =>
@@ -20,19 +25,81 @@ const highlight = async ($: EngineInterface, attention: Attention): Promise<stri
     : undefined
 }
 
-type Once<T> = {
-  readonly value: Promise<T>
-  readonly settle: (value: T) => void
+type Questions = BuiltinToolInputs['AskUserQuestion']['questions']
+
+/** The questions as an answer carries them: every field kept, in arrays of their own. */
+const copyOf = (questions: Frozen<Questions>): Questions =>
+  questions.map(question => ({
+    ...question,
+    options: question.options.map(option => ({ ...option })),
+  }))
+
+/** As `promptsFor`, but a call it cannot read gives `undefined` and stays in the dialog. */
+const readablePrompts = (...call: Parameters<typeof promptsFor>): readonly Prompt[] | undefined => {
+  try {
+    return promptsFor(...call)
+  } catch {
+    return undefined
+  }
 }
 
-/** A value that is told once, later: the first `settle` decides it. */
-const once = <T>(): Once<T> => {
-  let settle: (value: T) => void = () => undefined
-  const value = new Promise<T>(resolve => {
-    settle = resolve
-  })
+const none = (): undefined => undefined
 
-  return { value, settle }
+type Session = {
+  /** Whether a person is at the prompt, known once the session started. */
+  readonly isInteractive: Promise<boolean>
+  /** Tells the person a notice, once. */
+  readonly tell: (text: string | undefined) => void
+}
+
+/** The prompts for a call's questions, before the project is named. */
+type Asking = {
+  readonly prompts: readonly Prompt[]
+  /** Whether Claude Code lets the call be asked. Pending until it has decided. */
+  readonly mayAsk: Promise<boolean>
+  /** Aborts when the box is no longer wanted. */
+  readonly signal: AbortSignal
+}
+
+/** The prompts with the session's project named, or as they are when it cannot be read. */
+const named = async (
+  $: EngineInterface,
+  prompts: readonly Prompt[],
+): Promise<readonly Prompt[]> => {
+  try {
+    const root = await $.session.root()
+
+    return prompts.map(prompt => namedFor(root, prompt))
+  } catch {
+    return prompts
+  }
+}
+
+/**
+ * The answers given in flummux's box, or `undefined` when it gave none or none
+ * can show. It never rejects: the dialog is there whatever fails here.
+ */
+const openBox = async (
+  $: EngineInterface,
+  { isInteractive, tell }: Session,
+  { prompts, mayAsk, signal }: Asking,
+): Promise<Readonly<Record<string, string>> | undefined> => {
+  try {
+    if (!(await isInteractive) || !(await mayAsk)) return undefined
+    if ((await $.env.get('FLUMMUX_PANE')) === undefined) return undefined
+    const bridge = await $.mcp.connect(SERVER)
+    if (!bridge.isConnected) return undefined
+    const { answers, notice } = await askInBox(
+      async (tool, args) => $.mcp.call(bridge.server, tool, args),
+      await named($, prompts),
+      signal,
+    )
+    tell(notice)
+
+    return answers
+  } catch {
+    return undefined
+  }
 }
 
 /**
@@ -41,14 +108,18 @@ const once = <T>(): Once<T> => {
  * tells the person in a toast when it did not, without holding up the start.
  * It follows what the session is doing and, in an interactive session, asks
  * flummux to highlight Claude's own pane whenever a turn ends or a prompt
- * waits on the person.
+ * waits on the person. In such a session inside a flummux pane it also shows
+ * Claude's questions in a flummux box beside Claude's own dialog, unless
+ * Claude Code denies them, and takes whichever answer comes first.
  */
 export const register: Register = on => {
   const fresh = firstSight()
   const follow = attentionFollower()
   // Only `session.start` says whether a person is at the prompt, and a state
-  // can be heard before it: the highlight waits for the answer, not the event.
+  // or a question can be heard before it: the highlight and the box wait for
+  // the answer, not the event.
   const interactive = once<boolean>()
+  const waiting = verdicts()
 
   on('session.start', async ($, e, next) => {
     interactive.settle(e.isInteractive)
@@ -73,5 +144,36 @@ export const register: Register = on => {
     }
 
     return next(e)
+  })
+
+  on('tool.check', { tool: 'AskUserQuestion' }, async (_, e, next) => {
+    const verdict = await next(e)
+    waiting.tell(e.tool_use_id, verdict.decision !== 'deny')
+
+    return verdict
+  })
+
+  on('tool.call', { tool: 'AskUserQuestion' }, async ($, e, next) => {
+    const prompts = readablePrompts(e.tool_use_id, e.questions)
+    if (prompts === undefined) return next(e)
+
+    const { signal, close } = closingWith(next.signal)
+    const tell = (text: string | undefined): void => {
+      toast($)(fresh(text))
+    }
+    const session = { isInteractive: interactive.value, tell }
+    const mayAsk = waiting.expect(e.tool_use_id)
+    try {
+      const dialog = next(e)
+      const box = openBox($, session, { prompts, mayAsk, signal })
+      const answers = await Promise.race([dialog.then(none, none), box])
+
+      return answers === undefined
+        ? await dialog
+        : { result: { questions: copyOf(e.questions), answers } }
+    } finally {
+      close()
+      waiting.forget(e.tool_use_id)
+    }
   })
 }

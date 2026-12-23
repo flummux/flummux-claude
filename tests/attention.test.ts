@@ -3,6 +3,7 @@ import { expect, mock, test, type Engine } from 'claude-code/testing'
 import { START, attentionFollower, attentionFor } from '../hooks/attention'
 import { highlightNotice } from '../hooks/highlight'
 import { firstSight } from '../hooks/notice'
+import { START_INPUT, connected } from './support'
 
 const BUSY: SessionState = { status: 'busy' }
 const IDLE: SessionState = { status: 'idle' }
@@ -50,14 +51,6 @@ test('a highlight the policy refused is told with flummux’s reason', () => {
     `flummux did not highlight this pane: ${DENIED.content[0]?.text ?? ''}`,
   )
 })
-
-const connected = (on: On, start: (cwd: string) => string = cwd => cwd): void => {
-  on('mcp.connect', () => ({ value: { isConnected: true, server: 'plugin:flummux:flummux' } }))
-  on('session.start', (_, e) => ({ cwd: start(e.cwd) }))
-  on('session.state', (_, e) => ({ status: e.status }))
-}
-
-const START_INPUT = { cwd: '/', surface: 'terminal', isInteractive: true } as const
 
 test('a turn that ends asks flummux to pulse Claude’s pane', async ($, on) => {
   connected(on)
