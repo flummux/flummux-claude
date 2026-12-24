@@ -13,7 +13,9 @@ lets Claude drive flummux through `flummux mcp`.
 - At session start it checks that the bridge connected, and says why in a
   toast when it did not (for example when `flummux` is not on `PATH`). After a
   failed connection Claude Code does not try the bridge again in that session,
-  and new sessions skip it for 15 minutes; Reconnect in `/mcp` tries at once.
+  and new sessions skip it for 15 minutes, unless you
+  [name another binary](#if-flummux-is-not-on-claude-codes-path) in the mod's
+  options; Reconnect in `/mcp` tries at once.
 - When Claude runs inside a flummux pane, it asks flummux to pulse that
   pane's border when it needs you: for 3 seconds when a turn ends, and for 10
   when a prompt (a permission, a question) waits on your answer. A dialog you
@@ -72,10 +74,23 @@ command line, which that policy does not govern: see [SECURITY.md](SECURITY.md).
 
 ## Requirements
 
-flummux, built with its default `mcp` feature, on Claude Code's `PATH`. The
+flummux, built with its default `mcp` feature, on Claude Code's `PATH` or
+[named in the mod's options](#if-flummux-is-not-on-claude-codes-path). The
 mod's hooks need Claude Code 2.1.353 or later. The floating box needs a
 flummux whose bridge has the `await-prompt` tool: without it, questions stay in
 Claude's dialog.
+
+### If flummux is not on Claude Code's PATH
+
+A Claude Code that was not started from your shell can have a shorter `PATH`
+than your shell has. One that an agent starts directly in a flummux pane, for
+example, may not find a `flummux` that `cargo install` put in `~/.cargo/bin`.
+Claude then has no flummux tools, and the mod says so at session start.
+
+Set "flummux binary" (`flummux_path`) in `/config` to the binary's full path,
+which `command -v flummux` prints in your shell, and run `/reload-plugins` or
+start a new session. A `~` in the path is not expanded. The default, `flummux`,
+is looked up on `PATH`.
 
 ## Development
 

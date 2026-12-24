@@ -1,7 +1,7 @@
 import type { BuiltinToolInputs, EngineInterface, Frozen, Register } from 'claude-code'
 import { attentionFollower, type Attention } from './attention'
 import { askInBox } from './box'
-import { SERVER, bridgeNotice } from './bridge'
+import { SERVER, bridgeNotices } from './bridge'
 import { closingWith } from './closing'
 import { PULSE_SECONDS, highlightNotice } from './highlight'
 import { failureNotice, firstSight } from './notice'
@@ -13,6 +13,26 @@ const toast =
   ($: EngineInterface) =>
   (text: string | undefined): void => {
     if (text !== undefined) $.ui.toast(text)
+  }
+
+/** How long Claude Code shows a toast that does not say, in milliseconds. */
+const TOAST_MS = 4000
+
+/**
+ * Toasts each notice once the one before has had its time. Where the
+ * transcript goes to the terminal's scrollback, Claude Code shows one toast of
+ * a plugin at a time, and the next takes its place at once.
+ */
+const toastInTurn =
+  ($: EngineInterface) =>
+  (notices: readonly (string | undefined)[]): void => {
+    const [first, ...later] = notices.filter(notice => notice !== undefined)
+    toast($)(first)
+    later.forEach((notice, index) => {
+      $.clock.after((index + 1) * TOAST_MS, () => {
+        toast($)(notice)
+      })
+    })
   }
 
 const highlight = async ($: EngineInterface, attention: Attention): Promise<string | undefined> => {
@@ -105,7 +125,7 @@ const openBox = async (
 /**
  * Registers the mod's hooks. The `flummux mcp` server itself comes from
  * `mcp/servers.json`. At session start the mod checks that it connected and
- * tells the person in a toast when it did not, without holding up the start.
+ * tells the person when it did not, without holding up the start.
  * It follows what the session is doing and, in an interactive session, asks
  * flummux to highlight Claude's own pane whenever a turn ends or a prompt
  * waits on the person. In such a session inside a flummux pane it also asks
@@ -126,9 +146,11 @@ export const register: Register = on => {
     const started = await next(e)
     void $.mcp
       .connect(SERVER)
-      .then(bridgeNotice, failureNotice('check the flummux MCP server'))
-      .then(fresh)
-      .then(toast($))
+      .then(bridgeNotices, (error: unknown) => [
+        failureNotice('check the flummux MCP server')(error),
+      ])
+      .then(notices => notices.map(fresh))
+      .then(toastInTurn($))
 
     return started
   })

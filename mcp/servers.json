@@ -1,6 +1,6 @@
 {
   "flummux": {
-    "command": "flummux",
+    "command": "${user_config.flummux_path}",
     "args": ["mcp"]
   }
 }
