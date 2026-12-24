@@ -9,3 +9,10 @@ export const connected = (on: On, start: (cwd: string) => string = cwd => cwd): 
   on('session.start', (_, e) => ({ cwd: start(e.cwd) }))
   on('session.state', (_, e) => ({ status: e.status }))
 }
+
+/** What flummux replies, word for word, when it shows no box because Claude's pane is visible. */
+export const PANE_VISIBLE = JSON.stringify({
+  result: 'unanswered',
+  reason: 'pane-visible',
+  message: 'The person can see your pane: ask the question there, in your own session.',
+})

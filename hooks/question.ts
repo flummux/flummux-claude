@@ -28,6 +28,11 @@ export type Prompt = { readonly question: Question; readonly args: PromptArgs }
 /** What a `prompt-user` or `await-prompt` result means for the question it is about. */
 export type Outcome =
   | { readonly kind: 'answered'; readonly answer: string }
+  /**
+   * The question is over and no box is up for it, whatever flummux's reason:
+   * for example, the person closed the box, or can see Claude's pane
+   * (`pane-visible`), so none was shown. Claude's dialog takes the answer.
+   */
   | { readonly kind: 'unanswered' }
   /** The question is still open, and can be waited for again. */
   | { readonly kind: 'pending' }

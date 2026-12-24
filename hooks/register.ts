@@ -108,9 +108,9 @@ const openBox = async (
  * tells the person in a toast when it did not, without holding up the start.
  * It follows what the session is doing and, in an interactive session, asks
  * flummux to highlight Claude's own pane whenever a turn ends or a prompt
- * waits on the person. In such a session inside a flummux pane it also shows
- * Claude's questions in a flummux box beside Claude's own dialog, unless
- * Claude Code denies them, and takes whichever answer comes first.
+ * waits on the person. In such a session inside a flummux pane it also asks
+ * flummux to show Claude's questions in a box beside Claude's own dialog,
+ * unless Claude Code denies them, and takes whichever answer comes first.
  */
 export const register: Register = on => {
   const fresh = firstSight()

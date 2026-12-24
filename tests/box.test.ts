@@ -2,6 +2,7 @@ import type { McpToolResult } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 import { askInBox } from '../hooks/box'
 import { promptsFor } from '../hooks/question'
+import { PANE_VISIBLE } from './support'
 
 const question = (text: string) => ({
   question: text,
@@ -227,6 +228,21 @@ test('a pending prompt that is dismissed ends the box', async () => {
   const { calls, call } = flummux(replies(PENDING), replies(DISMISSED))
   expect(await askInBox(call, PROMPTS, open())).toStrictEqual({})
   expect(calls).toEqual([ASKED, WAITED])
+})
+
+test("a prompt that ends because Claude's pane is visible ends the box", async () => {
+  const NEXT = ['prompt-user', 't:1']
+  const cases = [
+    { earlier: [], asked: [ASKED] },
+    { earlier: [PENDING], asked: [ASKED, WAITED] },
+    { earlier: [answer(0)], asked: [ASKED, NEXT] },
+    { earlier: [answer(0), PENDING], asked: [ASKED, NEXT, ['await-prompt', 't:1']] },
+  ]
+  for (const { earlier, asked } of cases) {
+    const { calls, call } = flummux(...[...earlier, result(PANE_VISIBLE)].map(replies))
+    expect(await askInBox(call, PROMPTS, open())).toStrictEqual({})
+    expect(calls).toEqual(asked)
+  }
 })
 
 test('closing while a pending prompt is waited for withdraws it once and waits no more', async () => {

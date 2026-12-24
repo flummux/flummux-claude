@@ -1,6 +1,6 @@
 import type { McpToolResult, On } from 'claude-code'
 import { expect, mock, test, type Engine } from 'claude-code/testing'
-import { START_INPUT, connected } from './support'
+import { PANE_VISIBLE, START_INPUT, connected } from './support'
 
 const QUESTION = {
   question: 'Which colour?',
@@ -101,6 +101,7 @@ const askInDialog = async (
 
 const SERVER = 'plugin:flummux:flummux'
 const ASKED = [SERVER, 'prompt-user', 'q:0']
+const WAITED = [SERVER, 'await-prompt', 'q:0']
 const WITHDRAWN = [SERVER, 'withdraw-prompt', 'q:0']
 
 test('the box answers first', async ($, on) => {
@@ -124,7 +125,7 @@ test('a question that was pending is still answered from the box', async ($, on)
   await $.session.start(START_INPUT)
 
   expect((await ask($)).result).toMatchObject({ answers: { 'Which colour?': 'Blue' } })
-  expect(calls).toEqual([ASKED, [SERVER, 'await-prompt', 'q:0']])
+  expect(calls).toEqual([ASKED, WAITED])
 })
 
 test('the box names the project', async ($, on) => {
@@ -175,14 +176,34 @@ test('the dialog answers first', async ($, on) => {
   expect(beneath.calls).toEqual([ASKED, WITHDRAWN])
 })
 
-test('a dismissed box leaves the dialog open', async ($, on) => {
-  const beneath = world(on, { box: DISMISSED })
+/** Asks where flummux gives no answer: the dialog does, and nothing is withdrawn or told. */
+const expectLeftInDialog = async (
+  $: Engine,
+  on: On,
+  replies: World,
+  calls: readonly unknown[],
+): Promise<void> => {
+  const beneath = world(on, replies)
   connected(on)
   await $.session.start(START_INPUT)
 
   expect(await askInDialog($, beneath)).toMatchObject(DIALOG)
   expect(beneath.dialogs).toEqual(['q'])
-  expect(beneath.calls).toEqual([ASKED])
+  expect(beneath.calls).toEqual(calls)
+  expect(beneath.toasts).toEqual([])
+}
+
+test('a dismissed box leaves the dialog open', async ($, on) => {
+  await expectLeftInDialog($, on, { box: DISMISSED }, [ASKED])
+})
+
+test("a question asked while Claude's pane is visible stays in the dialog", async ($, on) => {
+  await expectLeftInDialog($, on, { box: said(PANE_VISIBLE) }, [ASKED])
+})
+
+test("a waiting question stays in the dialog once Claude's pane is visible", async ($, on) => {
+  const replies = { box: PENDING, waited: said(PANE_VISIBLE) }
+  await expectLeftInDialog($, on, replies, [ASKED, WAITED])
 })
 
 test('a refused dialog is returned as it is', async ($, on) => {
