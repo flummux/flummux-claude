@@ -2,5 +2,13 @@
   "name": "flummux",
   "version": "0.1.0",
   "description": "flummux support for Claude Code",
-  "mcpServers": "./mcp/servers.json"
+  "mcpServers": "./mcp/servers.json",
+  "userConfig": {
+    "flummux_path": {
+      "type": "string",
+      "title": "flummux binary",
+      "description": "Full path of the flummux binary, for when it is not on Claude Code's PATH. The default, flummux, is looked up there. A ~ is not expanded.",
+      "default": "flummux"
+    }
+  }
 }
