@@ -1,7 +1,7 @@
 import type { BuiltinToolInputs, EngineInterface, Frozen, Register } from 'claude-code'
 import { attentionFollower, type Attention } from './attention'
 import { askInBox } from './box'
-import { SERVER, bridgeNotice } from './bridge'
+import { SERVER, bridgeNotices } from './bridge'
 import { closingWith } from './closing'
 import { PULSE_SECONDS, highlightNotice } from './highlight'
 import { failureNotice, firstSight } from './notice'
@@ -105,7 +105,7 @@ const openBox = async (
 /**
  * Registers the mod's hooks. The `flummux mcp` server itself comes from
  * `mcp/servers.json`. At session start the mod checks that it connected and
- * tells the person in a toast when it did not, without holding up the start.
+ * tells the person when it did not, without holding up the start.
  * It follows what the session is doing and, in an interactive session, asks
  * flummux to highlight Claude's own pane whenever a turn ends or a prompt
  * waits on the person. In such a session inside a flummux pane it also asks
@@ -126,9 +126,12 @@ export const register: Register = on => {
     const started = await next(e)
     void $.mcp
       .connect(SERVER)
-      .then(bridgeNotice, failureNotice('check the flummux MCP server'))
-      .then(fresh)
-      .then(toast($))
+      .then(bridgeNotices, (error: unknown) => [
+        failureNotice('check the flummux MCP server')(error),
+      ])
+      .then(notices => {
+        notices.map(fresh).forEach(toast($))
+      })
 
     return started
   })
