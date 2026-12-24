@@ -15,6 +15,26 @@ const toast =
     if (text !== undefined) $.ui.toast(text)
   }
 
+/** How long Claude Code shows a toast that does not say, in milliseconds. */
+const TOAST_MS = 4000
+
+/**
+ * Toasts each notice once the one before has had its time. Where the
+ * transcript goes to the terminal's scrollback, Claude Code shows one toast of
+ * a plugin at a time, and the next takes its place at once.
+ */
+const toastInTurn =
+  ($: EngineInterface) =>
+  (notices: readonly (string | undefined)[]): void => {
+    const [first, ...later] = notices.filter(notice => notice !== undefined)
+    toast($)(first)
+    later.forEach((notice, index) => {
+      $.clock.after((index + 1) * TOAST_MS, () => {
+        toast($)(notice)
+      })
+    })
+  }
+
 const highlight = async ($: EngineInterface, attention: Attention): Promise<string | undefined> => {
   const bridge = await $.mcp.connect(SERVER)
 
@@ -129,9 +149,8 @@ export const register: Register = on => {
       .then(bridgeNotices, (error: unknown) => [
         failureNotice('check the flummux MCP server')(error),
       ])
-      .then(notices => {
-        notices.map(fresh).forEach(toast($))
-      })
+      .then(notices => notices.map(fresh))
+      .then(toastInTurn($))
 
     return started
   })
