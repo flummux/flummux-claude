@@ -15,9 +15,11 @@ latest main branch is supported.
 
 ## What the mod does
 
-The mod starts `flummux mcp`, the `flummux` found on Claude Code's `PATH`,
-as an MCP server, and checks at session start that it connected. Claude then
-drives flummux through that bridge's tools, and through nothing else.
+The mod starts `flummux mcp` as an MCP server, and checks at session start that
+it connected. It runs the `flummux` found on Claude Code's `PATH`, or the binary
+you name in the mod's `flummux_path` option, which Claude Code does not read
+from a project's settings. Claude then drives flummux through that bridge's
+tools, and through nothing else.
 
 In an interactive session inside a flummux pane, the mod itself sends Claude's
 questions, with their options and the name of the project's folder, to flummux
