@@ -32,6 +32,14 @@ lets Claude drive flummux through `flummux mcp`.
   is open, the box may be gone when it wakes; Claude's dialog still takes the
   answer.
 
+  The box appears only when Claude's pane is not visible at the time Claude
+  asks; when it is visible, the question waits in Claude's dialog, in front of
+  you. Visible means in the current window of the flummux client you used last,
+  with no other pane zoomed over it. Each question of a call is judged when its
+  turn comes: if Claude's pane is visible by then, the whole call is left to
+  the dialog, and the answers already given in the box are lost. If you leave
+  Claude's pane while the dialog is open, no box appears for that question.
+
 ### Letting Claude highlight its own pane
 
 Claude did not create the pane it runs in, so flummux refuses to highlight it
