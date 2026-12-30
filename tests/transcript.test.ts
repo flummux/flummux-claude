@@ -93,7 +93,8 @@ test('text the engine added is left out', () => {
 test('a message sent to the agent later on is shown', () => {
   const from = (kind: string) => record('user', 'Fix it', { isMeta: true, origin: { kind } })
 
-  expect(['coordinator', 'human'].map(from).map(entryOf)).toEqual([
+  expect(['coordinator', 'human', 'peer'].map(from).map(entryOf)).toEqual([
+    work('=== Message\nFix it\n\n'),
     work('=== Message\nFix it\n\n'),
     work('=== Message\nFix it\n\n'),
   ])
@@ -107,7 +108,8 @@ test('a message that waited for the agent is shown', () => {
     return JSON.stringify({ type: 'attachment', attachment })
   }
 
-  expect(['coordinator', 'human'].map(queued).map(entryOf)).toEqual([
+  expect(['coordinator', 'human', 'peer'].map(queued).map(entryOf)).toEqual([
+    work('=== Message\nFix it\n\n'),
     work('=== Message\nFix it\n\n'),
     work('=== Message\nFix it\n\n'),
   ])

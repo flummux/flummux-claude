@@ -81,11 +81,12 @@ const contentEntry = (speaker: string, content: unknown): Entry => {
 }
 
 /**
- * Whether the main conversation or the person wrote it. Claude Code marks such
- * a message `isMeta`, as it does the text it adds by itself.
+ * Whether the main conversation, the person or another agent wrote it. Claude
+ * Code marks such a message `isMeta`, as it does the text it adds by itself.
  */
 const isMessage = ({ origin }: Readonly<Record<string, unknown>>): boolean =>
-  isRecord(origin) && (origin['kind'] === 'coordinator' || origin['kind'] === 'human')
+  isRecord(origin) &&
+  (origin['kind'] === 'coordinator' || origin['kind'] === 'human' || origin['kind'] === 'peer')
 
 /** Some messages to the agent are saved only as an attachment, not as a `user` record. */
 const attachmentEntry = (attachment: unknown): Entry =>
