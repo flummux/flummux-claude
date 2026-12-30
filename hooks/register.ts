@@ -7,6 +7,7 @@ import { PULSE_SECONDS, highlightNotice } from './highlight'
 import { failureNotice, firstSight } from './notice'
 import { once } from './once'
 import { namedFor, promptsFor, type Prompt } from './question'
+import { reportedFor, reporter, type Reported, type Reporter } from './report'
 import { verdicts } from './verdict'
 
 const toast =
@@ -82,6 +83,14 @@ const paneCall = async (
     : undefined
 }
 
+/** Reports `state`, or without one the newest known, and gives what to tell the person. */
+const report = async (
+  $: EngineInterface,
+  reports: Reporter,
+  isInteractive: Promise<boolean>,
+  state?: Reported,
+): Promise<string | undefined> => reports(state, async () => paneCall($, isInteractive).catch(none))
+
 type Session = {
   /** Whether a person is at the prompt, known once the session started. */
   readonly isInteractive: Promise<boolean>
@@ -140,17 +149,20 @@ const openBox = async (
  * tells the person when it did not, without holding up the start.
  * It follows what the session is doing and, in an interactive session, asks
  * flummux to highlight Claude's own pane whenever a turn ends or a prompt
- * waits on the person. In such a session inside a flummux pane it also asks
- * flummux to show Claude's questions in a box beside Claude's own dialog,
- * unless Claude Code denies them, and takes whichever answer comes first.
+ * waits on the person. In such a session inside a flummux pane it also reports
+ * to flummux whether Claude is working, waiting or idle, at the start and at
+ * each change, and asks flummux to show Claude's questions in a box beside
+ * Claude's own dialog, unless Claude Code denies them, and takes whichever
+ * answer comes first.
  */
 export const register: Register = on => {
   const fresh = firstSight()
   const follow = attentionFollower()
   // Only `session.start` says whether a person is at the prompt, and a state
-  // or a question can be heard before it: the highlight and the box wait for
-  // the answer, not the event.
+  // or a question can be heard before it: the highlight, the report and the box
+  // wait for the answer, not the event.
   const interactive = once<boolean>()
+  const reports = reporter()
   const waiting = verdicts()
 
   on('session.start', async ($, e, next) => {
@@ -163,6 +175,7 @@ export const register: Register = on => {
       ])
       .then(notices => notices.map(fresh))
       .then(toastInTurn($))
+    void report($, reports, interactive.value).then(fresh).then(toast($))
 
     return started
   })
@@ -176,6 +189,7 @@ export const register: Register = on => {
         .then(fresh)
         .then(toast($))
     }
+    void report($, reports, interactive.value, reportedFor(e)).then(fresh).then(toast($))
 
     return next(e)
   })
