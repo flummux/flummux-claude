@@ -1,5 +1,5 @@
 import type { McpToolResult } from 'claude-code'
-import { textOf } from './result'
+import { isRecord, jsonOf, textOf } from './result'
 
 /** A choice of a question, as Claude wrote it. */
 type Option = { readonly label: string; readonly description?: string }
@@ -146,20 +146,6 @@ export const namedFor = (root: string, prompt: Prompt): Prompt => {
     ? prompt
     : { ...prompt, args: { ...prompt.args, title: cutTo(room, project) + suffix } }
 }
-
-/** The JSON in the last text block, where the engine puts a structured result. */
-const jsonOf = (result: McpToolResult): unknown => {
-  const text = result.content.findLast(block => block.text !== undefined)?.text
-  if (text === undefined) return undefined
-  try {
-    return JSON.parse(text) as unknown
-  } catch {
-    return undefined
-  }
-}
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null
 
 /** Whether `value` lists indexes of the question's options. */
 const isChosen = (question: Question, value: unknown): value is readonly number[] =>
