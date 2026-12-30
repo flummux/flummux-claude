@@ -399,7 +399,22 @@ test('a closed pane ends the following', async (_, on) => {
   beneath.text += says('Done')
   await clock.advance(5000)
   expect(done.slice(-2)).toEqual(['write', 'end'])
-  expect(writes).toHaveLength(2)
+  expect(writes).toHaveLength(3)
+})
+
+test('a text that Claude Code refuses to pass on is noted in the pane', async (_, on) => {
+  const { clock, beneath, world, writes, done } = setup(on)
+  await opener()(AGENT, world)
+  await clock.settle()
+  beneath.failing.write = 'refused by \u001b[2Ja hook'
+  beneath.text += says('Looking')
+  await clock.advance(1000)
+
+  expect(writes.slice(1)).toEqual([
+    '=== Claude\nLooking\n\n',
+    '\n=== could not show the rest: refused by \uFFFD[2Ja hook\n',
+  ])
+  expect(done.at(-1)).toBe('end')
 })
 
 test('a transcript that disappears is noted in the pane', async (_, on) => {

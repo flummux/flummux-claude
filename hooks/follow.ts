@@ -174,6 +174,9 @@ const open = async (label: string, world: World): Promise<string> => {
     const first = `=== Agent: ${label}\n\n${entries.map(shown).join('')}`
     const over = (): undefined => undefined
     void follow(first, isAtEnd, look, { ...world, write })
+      .catch(async (error: unknown) =>
+        write(plain(`\n=== ${failureNotice('show the rest')(error)}\n`)),
+      )
       .catch(over)
       .then(end)
       .catch(over)
