@@ -1,6 +1,6 @@
 import type { BuiltinToolInputs, EngineInterface, Frozen, Register } from 'claude-code'
 import { attentionFollower, type Attention } from './attention'
-import { askInBox } from './box'
+import { askInBox, type Call } from './box'
 import { SERVER, bridgeNotices } from './bridge'
 import { closingWith } from './closing'
 import { PULSE_SECONDS, highlightNotice } from './highlight'
@@ -65,6 +65,23 @@ const readablePrompts = (...call: Parameters<typeof promptsFor>): readonly Promp
 
 const none = (): undefined => undefined
 
+/**
+ * The way to call flummux's tools for the pane Claude runs in, or `undefined` in
+ * a headless session, outside a flummux pane or without a connected bridge.
+ */
+const paneCall = async (
+  $: EngineInterface,
+  isInteractive: Promise<boolean>,
+): Promise<Call | undefined> => {
+  if (!(await isInteractive)) return undefined
+  if ((await $.env.get('FLUMMUX_PANE')) === undefined) return undefined
+  const bridge = await $.mcp.connect(SERVER)
+
+  return bridge.isConnected
+    ? async (tool, args) => $.mcp.call(bridge.server, tool, args)
+    : undefined
+}
+
 type Session = {
   /** Whether a person is at the prompt, known once the session started. */
   readonly isInteractive: Promise<boolean>
@@ -105,15 +122,10 @@ const openBox = async (
   { prompts, mayAsk, signal }: Asking,
 ): Promise<Readonly<Record<string, string>> | undefined> => {
   try {
-    if (!(await isInteractive) || !(await mayAsk)) return undefined
-    if ((await $.env.get('FLUMMUX_PANE')) === undefined) return undefined
-    const bridge = await $.mcp.connect(SERVER)
-    if (!bridge.isConnected) return undefined
-    const { answers, notice } = await askInBox(
-      async (tool, args) => $.mcp.call(bridge.server, tool, args),
-      await named($, prompts),
-      signal,
-    )
+    if (!(await mayAsk)) return undefined
+    const call = await paneCall($, isInteractive)
+    if (call === undefined) return undefined
+    const { answers, notice } = await askInBox(call, await named($, prompts), signal)
     tell(notice)
 
     return answers
