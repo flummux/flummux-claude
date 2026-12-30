@@ -248,6 +248,23 @@ test('a bridge that connects later gets the state of the next change', async ($,
   expect(reports).toEqual(reported('working'))
 })
 
+test('a state sent before the bridge went down is sent again once it is back', async ($, on) => {
+  const beneath = world(on)
+  let result: McpConnectResult = CONNECTED
+  connected(on, undefined, () => result)
+  await play($, beneath, [BUSY])
+
+  result = { isConnected: false, reason: 'failed', message: 'the bridge ended' }
+  await $.session.state(IDLE)
+  await beneath.clock.settle()
+  expect(beneath.reports).toEqual(reported('idle', 'working'))
+
+  result = CONNECTED
+  await $.session.state(BUSY)
+  await beneath.clock.settle()
+  expect(beneath.reports).toEqual(reported('idle', 'working', 'working'))
+})
+
 test('a headless session reports nothing', async ($, on) => {
   const { clock, reports } = world(on)
   connected(on)

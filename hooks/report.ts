@@ -22,8 +22,9 @@ type Connect = () => Promise<Call | undefined>
 
 /**
  * Takes the state, or `undefined` for no change, and sends the newest one it
- * was given unless flummux was sent that last. It resolves to what to tell the
- * person, if anything, and never rejects.
+ * was given unless flummux was sent that last. Finding no way to call flummux
+ * forgets what was sent, since flummux drops the state with the connection. It
+ * resolves to what to tell the person, if anything, and never rejects.
  */
 export type Reporter = (
   state: Reported | undefined,
@@ -71,7 +72,12 @@ export const reporter = (): Reporter => {
   const send = async (connect: Connect): Promise<string | undefined> => {
     if (isOver) return undefined
     const call = await connect()
-    if (call === undefined || newest === sent) return undefined
+    if (call === undefined) {
+      sent = undefined
+
+      return undefined
+    }
+    if (newest === sent) return undefined
     sent = newest
     const failure = await failureOf(call, sent)
     if (failure === undefined) return undefined
