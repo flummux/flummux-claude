@@ -90,8 +90,38 @@ test('text the engine added is left out', () => {
   expect(entryOf(record('user', 'x', { isMeta: true }))).toEqual({ kind: 'other' })
 })
 
+test('a message sent to the agent later on is shown', () => {
+  const from = (kind: string) => record('user', 'Fix it', { isMeta: true, origin: { kind } })
+
+  expect(['coordinator', 'human'].map(from).map(entryOf)).toEqual([
+    work('=== Message\nFix it\n\n'),
+    work('=== Message\nFix it\n\n'),
+  ])
+  expect(entryOf(from('task-notification'))).toEqual({ kind: 'other' })
+})
+
+test('a message that waited for the agent is shown', () => {
+  const queued = (kind: string) => {
+    const attachment = { type: 'queued_command', prompt: 'Fix it', isMeta: true, origin: { kind } }
+
+    return JSON.stringify({ type: 'attachment', attachment })
+  }
+
+  expect(['coordinator', 'human'].map(queued).map(entryOf)).toEqual([
+    work('=== Message\nFix it\n\n'),
+    work('=== Message\nFix it\n\n'),
+  ])
+  expect(['task-notification', 'unclassified'].map(queued).map(entryOf)).toEqual([
+    { kind: 'other' },
+    { kind: 'other' },
+  ])
+})
+
 test("the engine's own records are left out", () => {
+  const attachment = { type: 'hook_additional_context', content: ['x'] }
+
   expect(entryOf('{"type":"attachment"}')).toEqual({ kind: 'other' })
+  expect(entryOf(JSON.stringify({ type: 'attachment', attachment }))).toEqual({ kind: 'other' })
 })
 
 test('a line that is no JSON or holds no message is unreadable', () => {

@@ -72,23 +72,43 @@ const blockText = (speaker: string, block: unknown): string => {
   return section(speaker, bodyOf(block))
 }
 
-/**
- * What a saved line shows: the prompt, what the agent says, its tool calls and
- * their results, in full. The text is as it was saved: pass it through `plain`
- * before it is shown.
- */
-export const entryOf = (line: string): Entry => {
-  const record = parsed(line)
-  if (!isRecord(record)) return UNREADABLE
-  const { type, message, isMeta, isCompactSummary } = record
-  if ((type !== 'user' && type !== 'assistant') || isMeta === true) return OTHER
-  const content = isRecord(message) ? message['content'] : undefined
-  const speaker = type === 'assistant' ? 'Claude' : isCompactSummary === true ? 'Summary' : 'Prompt'
+const contentEntry = (speaker: string, content: unknown): Entry => {
   if (typeof content === 'string') return { kind: 'work', text: section(speaker, content) }
 
   return Array.isArray(content)
     ? { kind: 'work', text: content.map(block => blockText(speaker, block)).join('') }
     : UNREADABLE
+}
+
+/**
+ * Whether the main conversation or the person wrote it. Claude Code marks such
+ * a message `isMeta`, as it does the text it adds by itself.
+ */
+const isMessage = ({ origin }: Readonly<Record<string, unknown>>): boolean =>
+  isRecord(origin) && (origin['kind'] === 'coordinator' || origin['kind'] === 'human')
+
+/** Some messages to the agent are saved only as an attachment, not as a `user` record. */
+const attachmentEntry = (attachment: unknown): Entry =>
+  isRecord(attachment) && attachment['type'] === 'queued_command' && isMessage(attachment)
+    ? contentEntry('Message', attachment['prompt'])
+    : OTHER
+
+/**
+ * What a saved line shows: the prompt and later messages to the agent, what it
+ * says, its tool calls and their results, in full. The text is as it was saved:
+ * pass it through `plain` before it is shown.
+ */
+export const entryOf = (line: string): Entry => {
+  const record = parsed(line)
+  if (!isRecord(record)) return UNREADABLE
+  const { type, message, isMeta, isCompactSummary } = record
+  if (type === 'attachment') return attachmentEntry(record['attachment'])
+  if (type !== 'user' && type !== 'assistant') return OTHER
+  const content = isRecord(message) ? message['content'] : undefined
+  if (isMeta === true) return isMessage(record) ? contentEntry('Message', content) : OTHER
+  const speaker = type === 'assistant' ? 'Claude' : isCompactSummary === true ? 'Summary' : 'Prompt'
+
+  return contentEntry(speaker, content)
 }
 
 /** Reads a file from `offset` on, at most `CHUNK` bytes. */
