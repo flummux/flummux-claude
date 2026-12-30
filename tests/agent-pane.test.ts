@@ -287,7 +287,7 @@ test('the list opens with the keyboard on it, and Escape closes it', async ($, o
 const MAKES_PIPE = [
   '/bin/sh',
   '-c',
-  'd=$(mktemp -d "${TMPDIR:-/tmp}/flummux-agent.XXXXXX") && mkfifo -m 600 "$d/out" && printf %s "$d/out"',
+  'd=$(mktemp -d "${TMPDIR:-/tmp}/flummux-agent.XXXXXX") || exit 1; mkfifo -m 600 "$d/out" || { rmdir "$d"; exit 1; }; printf %s "$d/out"',
 ]
 
 test("an agent's text goes through a private pipe, which the pane removes", async ($, on) => {

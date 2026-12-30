@@ -12,7 +12,7 @@ const COMMAND = 'agent-pane'
 const LIST = 'flummux-agents'
 
 const MAKE_PIPE =
-  'd=$(mktemp -d "${TMPDIR:-/tmp}/flummux-agent.XXXXXX") && mkfifo -m 600 "$d/out" && printf %s "$d/out"'
+  'd=$(mktemp -d "${TMPDIR:-/tmp}/flummux-agent.XXXXXX") || exit 1; mkfifo -m 600 "$d/out" || { rmdir "$d"; exit 1; }; printf %s "$d/out"'
 
 /** What was found when the command ran, for the list to show and open. */
 type Found = {
