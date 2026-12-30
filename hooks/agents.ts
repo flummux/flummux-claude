@@ -3,7 +3,7 @@ import { isRecord, parsed } from './result'
 import { lineReader, type ReadBytes } from './transcript'
 
 /** Where an agent stands. */
-type AgentState = 'running' | 'finished' | 'failed' | 'stopped'
+export type AgentState = 'running' | 'finished' | 'failed' | 'stopped'
 
 /** What Claude Code saved about an agent. */
 type Saved = {
