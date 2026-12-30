@@ -28,7 +28,10 @@ Claude. It also tells flummux whether Claude is working, waiting or idle, as tha
 one word and nothing else about the session.
 
 When you run `/agent-pane`, the mod reads the list of that session's saved agents
-from Claude Code's own folder, and when you pick one, its transcript. It runs
+and the journals of its workflow runs, which say how each agent ended and hold
+the agents' results, from Claude Code's own folder. It uses the journals only to
+tell where each agent stands. When you pick an agent, it reads that agent's
+transcript, and the journal again until the agent has ended. It runs
 `/bin/sh` to make a named pipe that only you can open, in a temporary folder of
 its own, and sends the agent's work through it to a pane that it asks flummux
 for. The text is not written to disk, and control characters are taken out of it

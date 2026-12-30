@@ -58,7 +58,8 @@ lets Claude drive flummux through `flummux mcp`.
 ### Following an agent in a pane
 
 The pane shows the agent's work in full: its prompt, what it says, and each tool
-call with its input and result. New output is added as it comes. When the agent
+call with its input and result. Only its thinking is left out, and an image shows
+as `[image]`. New output is added as it comes. When the agent
 has ended, the pane says so and stays until you close it, for which Ctrl-C in it
 is enough. The pane only shows: closing it does not stop the agent, and nothing
 you type in it reaches the agent.
