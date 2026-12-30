@@ -95,6 +95,20 @@ const finish = async ({ clock, beneath }: ReturnType<typeof setup>): Promise<voi
   await clock.advance(1000)
 }
 
+/**
+ * The pane removes the pipe once it is open, prints to the normal screen, so
+ * that flummux can scroll and search it, and stays when the output has ended.
+ */
+const PANE_SCRIPT = [
+  'stty -echo 2>/dev/null',
+  'exec <"$1" || exit 1',
+  'rm -f "$1"',
+  'rmdir "${1%/*}"',
+  'cat',
+  "printf '%s\\n' '=== No more output. Close this pane, or press Ctrl-C in it.'",
+  'exec tail -f /dev/null',
+].join('\n')
+
 test("an agent opens beside Claude's pane, without the focus", async (_, on) => {
   const { world, calls } = setup(on)
 
@@ -104,7 +118,7 @@ test("an agent opens beside Claude's pane, without the focus", async (_, on) => 
       'split-window',
       {
         direction: 'horizontal',
-        command: ['/bin/sh', '-c', expect.any(String), 'flummux-agent', PIPE],
+        command: ['/bin/sh', '-c', PANE_SCRIPT, 'flummux-agent', PIPE],
       },
     ],
   ])

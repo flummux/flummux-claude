@@ -76,7 +76,11 @@ const world = (
   /** The events a test has denied, by name. */
   const denied = new Set<string>()
   const commands: CommandSpec[] = []
+  const lists: unknown[] = []
   const splits: unknown[] = []
+  /** What was run to its end, and what was left running. */
+  const runs: (readonly string[])[] = []
+  const writers: (readonly string[])[] = []
   const reached: string[] = []
   const sends: string[] = []
   const toasts: string[] = []
@@ -125,23 +129,39 @@ const world = (
       return { deny: String(error) }
     }
   })
-  on('ui.open', () => answer('ui.open', () => opened))
+  on('ui.open', (_, e) =>
+    answer('ui.open', () => {
+      lists.push(e)
+
+      return opened
+    }),
+  )
   on('ui.close', () => answer('ui.close', () => undefined))
   on('ui.toast', (_, e) => {
     toasts.push(e.text)
 
     return { value: undefined }
   })
-  on('process.run', () =>
-    answer('process.run', () => ({
-      exitCode: 0,
-      stdout: PIPE,
-      stderr: '',
-      isStdoutTruncated: false,
-      isStderrTruncated: false,
-    })),
+  on('process.run', (_, e) =>
+    answer('process.run', () => {
+      runs.push(e.argv)
+
+      return {
+        exitCode: 0,
+        stdout: PIPE,
+        stderr: '',
+        isStdoutTruncated: false,
+        isStderrTruncated: false,
+      }
+    }),
   )
-  on('process.open', () => answer('process.open', () => ({ pid: 1 })))
+  on('process.open', (_, e) =>
+    answer('process.open', () => {
+      writers.push(e.argv)
+
+      return { pid: 1 }
+    }),
+  )
   on('process.send', (_, e) =>
     answer('process.send', () => {
       sends.push(e.text)
@@ -150,7 +170,7 @@ const world = (
   on('process.end', () => answer('process.end', () => undefined))
   on('process.close', () => answer('process.close', () => undefined))
 
-  return { clock, files, denied, commands, splits, reached, sends, toasts }
+  return { clock, files, denied, commands, lists, splits, runs, writers, reached, sends, toasts }
 }
 
 /** Runs the command as the person types it. */
@@ -252,6 +272,41 @@ test('an ordinary subagent is picked and opened', async ($, on) => {
     '=== Agent: greet someone\n\n=== Prompt\nDo it\n\n',
     '=== The agent has ended: failed\n',
   ])
+})
+
+test('the list opens with the keyboard on it, and Escape closes it', async ($, on) => {
+  const { lists } = world(on)
+  await $.session.start(START_INPUT)
+  await command($)
+
+  expect(lists).toHaveLength(1)
+  expect(lists[0]).toMatchObject({ id: LIST, focus: true, closeOnEscape: true })
+})
+
+/** Makes a pipe that only the person can open, in a folder of its own. */
+const MAKES_PIPE = [
+  '/bin/sh',
+  '-c',
+  'd=$(mktemp -d "${TMPDIR:-/tmp}/flummux-agent.XXXXXX") && mkfifo -m 600 "$d/out" && printf %s "$d/out"',
+]
+
+test("an agent's text goes through a private pipe, which the pane removes", async ($, on) => {
+  const { clock, runs, writers } = world(on)
+  await $.session.start(START_INPUT)
+  await pick($, 'a1')
+  await clock.settle()
+
+  expect(runs).toEqual([MAKES_PIPE])
+  expect(writers).toEqual([['/bin/sh', '-c', 'exec cat >"$1"', 'flummux-agent', PIPE]])
+})
+
+test("a refused pane's pipe is removed with its folder, and nothing else", async ($, on) => {
+  const { clock, runs } = world(on, { split: said('pane.split denied: no', true) })
+  await $.session.start(START_INPUT)
+  await pick($, 'a1')
+  await clock.settle()
+
+  expect(runs).toEqual([MAKES_PIPE, ['/bin/rm', '-rf', '/tmp/flummux-agent.x']])
 })
 
 /** Runs the command where no list may open, and gives its answer. */
