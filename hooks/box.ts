@@ -2,7 +2,7 @@ import type { McpToolResult } from 'claude-code'
 import { outcomeOf, type Outcome, type Prompt } from './question'
 
 /** Calls a tool of the flummux MCP server. */
-type Call = (tool: string, args: Record<string, unknown>) => Promise<McpToolResult>
+export type Call = (tool: string, args: Record<string, unknown>) => Promise<McpToolResult>
 
 /** How asking a call's questions in boxes ended. */
 type BoxResult = {

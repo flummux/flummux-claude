@@ -24,7 +24,8 @@ tools, and through nothing else.
 In an interactive session inside a flummux pane, the mod itself sends Claude's
 questions, with their options and the name of the project's folder, to flummux
 through the same bridge, and returns the answers you give in flummux's box to
-Claude.
+Claude. It also tells flummux whether Claude is working, waiting or idle, as that
+one word and nothing else about the session.
 
 Every decision about what Claude may do in flummux is flummux's: the server's
 `[agents]` policy governs each tool call, and the mod never widens it. What

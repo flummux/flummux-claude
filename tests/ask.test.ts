@@ -64,6 +64,7 @@ const world = (
     return dialog
   })
   on('mcp.call', async (_, e) => {
+    if (e.tool === 'report-state') return said('{}')
     calls.push([e.server, e.tool, e.args['id']])
     if (e.tool === 'await-prompt') return waited
     if (e.tool !== 'prompt-user') return said('{}')

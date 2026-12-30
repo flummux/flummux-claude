@@ -21,6 +21,14 @@ lets Claude drive flummux through `flummux mcp`.
   when a prompt (a permission, a question) waits on your answer. A dialog you
   opened yourself is not highlighted, and neither is a headless (`claude -p`)
   session.
+- When Claude runs interactively inside a flummux pane, the mod tells flummux
+  whether Claude is working, waiting for you or idle, at session start and at
+  each change, so flummux can show
+  [what an agent is doing](https://github.com/flummux/flummux/blob/main/docs/mcp.md#what-an-agent-is-doing).
+  Only that word is sent. A dialog you opened yourself changes nothing. flummux
+  allows these reports by default; if your `[agents]` config refuses them, the
+  mod says so once a session. If it asks you to confirm them and you decline,
+  the mod reports nothing more in that session.
 - When Claude, running interactively inside a flummux pane, asks you a
   question, the mod also asks flummux to show it in a floating box, so you can
   answer from the window you are in. The box names the project's folder, so you
@@ -78,7 +86,8 @@ flummux, built with its default `mcp` feature, on Claude Code's `PATH` or
 [named in the mod's options](#if-flummux-is-not-on-claude-codes-path). The
 mod's hooks need Claude Code 2.1.353 or later. The floating box needs a
 flummux whose bridge has the `await-prompt` tool: without it, questions stay in
-Claude's dialog.
+Claude's dialog. Reporting what Claude is doing needs one with the `report-state`
+tool, so built from 29 December 2026 or later: without it, nothing is reported.
 
 ### If flummux is not on Claude Code's PATH
 
