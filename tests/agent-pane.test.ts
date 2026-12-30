@@ -211,6 +211,18 @@ const pick = async ($: Engine, id: string): Promise<void> => {
   await select($, id)
 }
 
+/** Starts a session, picks the agent `a1` in it, and gives what the mod reached. */
+const picked = async ($: Engine, on: On, options?: Options): Promise<ReturnType<typeof world>> => {
+  const beneath = world(on, options)
+  await $.session.start(START_INPUT)
+  await pick($, 'a1')
+  await beneath.clock.settle()
+
+  return beneath
+}
+
+const REFUSED: Options = { split: said('pane.split denied: no', true) }
+
 const optionsOf = async ($: Engine): Promise<unknown> => {
   const list = await mountList($)
   const drawn = await list.find({ type: 'Select', key: 'agent' })
@@ -291,20 +303,14 @@ const MAKES_PIPE = [
 ]
 
 test("an agent's text goes through a private pipe, which the pane removes", async ($, on) => {
-  const { clock, runs, writers } = world(on)
-  await $.session.start(START_INPUT)
-  await pick($, 'a1')
-  await clock.settle()
+  const { runs, writers } = await picked($, on)
 
   expect(runs).toEqual([MAKES_PIPE])
   expect(writers).toEqual([['/bin/sh', '-c', 'exec cat >"$1"', 'flummux-agent', PIPE]])
 })
 
 test("a refused pane's pipe is removed with its folder, and nothing else", async ($, on) => {
-  const { clock, runs } = world(on, { split: said('pane.split denied: no', true) })
-  await $.session.start(START_INPUT)
-  await pick($, 'a1')
-  await clock.settle()
+  const { runs } = await picked($, on, REFUSED)
 
   expect(runs).toEqual([MAKES_PIPE, ['/bin/rm', '-rf', '/tmp/flummux-agent.x']])
 })
@@ -385,10 +391,7 @@ test('labels are cleaned in the list and in a toast', async ($, on) => {
 })
 
 test('a refusal is toasted each time', async ($, on) => {
-  const { clock, toasts } = world(on, { split: said('pane.split denied: no', true) })
-  await $.session.start(START_INPUT)
-  await pick($, 'a1')
-  await clock.settle()
+  const { clock, toasts } = await picked($, on, REFUSED)
   await pick($, 'a1')
   await clock.settle()
 
