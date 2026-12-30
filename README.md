@@ -27,7 +27,8 @@ lets Claude drive flummux through `flummux mcp`.
   [what an agent is doing](https://github.com/flummux/flummux/blob/main/docs/mcp.md#what-an-agent-is-doing).
   Only that word is sent. A dialog you opened yourself changes nothing. flummux
   allows these reports by default; if your `[agents]` config refuses them, the
-  mod says so once a session.
+  mod says so once a session. If it asks you to confirm them and you decline,
+  the mod reports nothing more in that session.
 - When Claude, running interactively inside a flummux pane, asks you a
   question, the mod also asks flummux to show it in a floating box, so you can
   answer from the window you are in. The box names the project's folder, so you
