@@ -1,11 +1,13 @@
 import type { BuiltinToolInputs, EngineInterface, Frozen, Register } from 'claude-code'
+import { offerAgentPane, serveAgentPane } from './agent-pane'
 import { attentionFollower, type Attention } from './attention'
-import { askInBox, type Call } from './box'
+import { askInBox } from './box'
 import { SERVER, bridgeNotices } from './bridge'
 import { closingWith } from './closing'
 import { PULSE_SECONDS, highlightNotice } from './highlight'
 import { failureNotice, firstSight } from './notice'
 import { once } from './once'
+import { paneCall } from './pane'
 import { namedFor, promptsFor, type Prompt } from './question'
 import { reportedFor, reporter, type Reported, type Reporter } from './report'
 import { verdicts } from './verdict'
@@ -65,23 +67,6 @@ const readablePrompts = (...call: Parameters<typeof promptsFor>): readonly Promp
 }
 
 const none = (): undefined => undefined
-
-/**
- * The way to call flummux's tools for the pane Claude runs in, or `undefined` in
- * a headless session, outside a flummux pane or without a connected bridge.
- */
-const paneCall = async (
-  $: EngineInterface,
-  isInteractive: Promise<boolean>,
-): Promise<Call | undefined> => {
-  if (!(await isInteractive)) return undefined
-  if ((await $.env.get('FLUMMUX_PANE')) === undefined) return undefined
-  const bridge = await $.mcp.connect(SERVER)
-
-  return bridge.isConnected
-    ? async (tool, args) => $.mcp.call(bridge.server, tool, args)
-    : undefined
-}
 
 /** Reports `state`, or without one the newest known, and gives what to tell the person. */
 const report = async (
@@ -153,7 +138,8 @@ const openBox = async (
  * to flummux whether Claude is working, waiting or idle, at the start and at
  * each change, and asks flummux to show Claude's questions in a box beside
  * Claude's own dialog, unless Claude Code denies them, and takes whichever
- * answer comes first.
+ * answer comes first. It adds the slash command `/agent-pane`, which opens one
+ * of the session's agents in a flummux pane of its own.
  */
 export const register: Register = on => {
   const fresh = firstSight()
@@ -165,9 +151,12 @@ export const register: Register = on => {
   const reports = reporter()
   const waiting = verdicts()
 
+  serveAgentPane(on, interactive.value)
+
   on('session.start', async ($, e, next) => {
     interactive.settle(e.isInteractive)
     const started = await next(e)
+    void offerAgentPane($)
     void $.mcp
       .connect(SERVER)
       .then(bridgeNotices, (error: unknown) => [

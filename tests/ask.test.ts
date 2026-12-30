@@ -1,6 +1,6 @@
 import type { McpToolResult, On } from 'claude-code'
 import { expect, mock, test, type Engine } from 'claude-code/testing'
-import { PANE_VISIBLE, START_INPUT, connected } from './support'
+import { PANE_VISIBLE, START_INPUT, commands, connected } from './support'
 
 const QUESTION = {
   question: 'Which colour?',
@@ -254,6 +254,7 @@ const expectNoBox = async (
 
 test('a bridge that is down changes nothing', async ($, on) => {
   const beneath = world(on)
+  commands(on)
   on('mcp.connect', () => ({
     value: { isConnected: false, reason: 'disabled', message: 'turned off' },
   }))
@@ -275,6 +276,7 @@ test('the dialog opens while flummux is still connecting', async ($, on) => {
 
 test('a connection that fails is told at the session start only', async ($, on) => {
   const beneath = world(on)
+  commands(on)
   on('mcp.connect', () => ({ deny: 'not here' }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   await $.session.start(START_INPUT)

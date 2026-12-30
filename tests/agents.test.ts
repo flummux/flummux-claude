@@ -1,72 +1,37 @@
-import type { FsEntry } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 import { sessionAgents, statesIn, type Source } from '../hooks/agents'
+import {
+  FOLDER,
+  JOURNAL,
+  RECORD,
+  RUN,
+  entriesIn,
+  journal,
+  missing,
+  saved,
+  textAt,
+  type Files,
+} from './files'
 
 type Kept = Awaited<ReturnType<Source['kept']>>
-
-type Files = Record<string, { readonly text: string; readonly mtimeMs?: number }>
-
-const FOLDER = '/p/s1'
-const RUN = `${FOLDER}/subagents/workflows/wf_1`
-const JOURNAL = `${RUN}/journal.jsonl`
-const RECORD = `${FOLDER}/workflows/wf_1.json`
-
-const missing = (path: string): Error => new Error(`${path} failed: ENOENT`)
-
-const entry = (name: string, mtimeMs?: number): FsEntry => ({
-  name,
-  kind: mtimeMs === undefined ? 'dir' : 'file',
-  size: 0,
-  mtimeMs: mtimeMs ?? 0,
-  isLink: false,
-})
 
 /** A session's folder that holds `files`, which a test may change, and the offsets read as bytes. */
 const world = (files: Files, kept: Kept = []) => {
   const offsets: number[] = []
-  const textAt = (path: string): string => {
-    const file = files[path]
-    if (file === undefined) throw missing(path)
-
-    return file.text
-  }
   const source: Source = {
     folder: FOLDER,
-    list: async path => {
-      const beneath = Object.entries(files)
-        .filter(([name]) => name.startsWith(`${path}/`))
-        .map(([name, { mtimeMs = 0 }]) => {
-          const [first = '', ...rest] = name.slice(path.length + 1).split('/')
-
-          return entry(first, rest.length === 0 ? mtimeMs : undefined)
-        })
-      if (beneath.length === 0) throw missing(path)
-
-      return Promise.resolve([...new Map(beneath.map(found => [found.name, found])).values()])
-    },
-    read: async path => Promise.resolve(textAt(path)),
+    list: async path => Promise.resolve(entriesIn(files, path)),
+    read: async path => Promise.resolve(textAt(files, path)),
     bytes: path => async offset => {
       offsets.push(offset)
 
-      return Promise.resolve(new TextEncoder().encode(textAt(path)).slice(offset))
+      return Promise.resolve(new TextEncoder().encode(textAt(files, path)).slice(offset))
     },
     kept: async () => Promise.resolve(kept),
   }
 
   return { source, offsets }
 }
-
-/** The files Claude Code saves for one agent in `folder`. */
-const saved = (folder: string, id: string, meta: object = {}, activeMs = 20): Files => ({
-  [`${folder}/agent-${id}.jsonl`]: { text: '', mtimeMs: activeMs },
-  [`${folder}/agent-${id}.meta.json`]: { text: JSON.stringify(meta), mtimeMs: 10 },
-})
-
-const journal = (...lines: readonly (readonly [type: string, agentId?: string])[]): Files => ({
-  [JOURNAL]: {
-    text: lines.map(([type, agentId]) => `${JSON.stringify({ type, agentId })}\n`).join(''),
-  },
-})
 
 const statesOf = async (files: Files, kept: Kept = []) =>
   (await sessionAgents(world(files, kept).source)).map(({ state }) => state)
