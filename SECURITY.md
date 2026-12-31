@@ -27,6 +27,18 @@ through the same bridge, and returns the answers you give in flummux's box to
 Claude. It also tells flummux whether Claude is working, waiting or idle, as that
 one word and nothing else about the session.
 
+When you run `/agent-pane`, the mod reads the list of that session's saved agents
+and the journals of its workflow runs, which say how each agent ended and hold
+the agents' results, from Claude Code's own folder. It uses the journals only to
+tell where each agent stands. When you pick an agent, it reads that agent's
+transcript, and the journal again until the agent has ended. It runs
+`/bin/sh` to make a named pipe that only you can open, in a temporary folder of
+its own, and sends the agent's work through it to a pane that it asks flummux
+for. The text is not written to disk, and control characters are taken out of it
+first, so nothing the agent printed can act on your terminal. The pane holds what
+the agent read and printed, secrets included. Claude's own bridge makes the pane,
+so flummux by default lets Claude read it, type in it and close it.
+
 Every decision about what Claude may do in flummux is flummux's: the server's
 `[agents]` policy governs each tool call, and the mod never widens it. What
 that policy promises, and what it does not, is in flummux's own

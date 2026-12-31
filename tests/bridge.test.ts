@@ -1,6 +1,7 @@
 import type { McpConnectResult, On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 import { bridgeNotices } from '../hooks/bridge'
+import { commands } from './support'
 
 const FAILED: McpConnectResult = {
   isConnected: false,
@@ -15,6 +16,7 @@ const START = { cwd: '/', surface: 'terminal', isInteractive: true } as const
 const session = (on: On) => {
   const clock = mock.clock(on)
   const toasts: string[] = []
+  commands(on)
   on('ui.toast', (_, e) => {
     toasts.push(e.text)
 

@@ -50,6 +50,38 @@ lets Claude drive flummux through `flummux mcp`.
   the dialog, and the answers already given in the box are lost. If you leave
   Claude's pane while the dialog is open, no box appears for that question.
 
+- `/agent-pane` lists the agents of the session, a workflow's and ordinary
+  subagents, and opens the one you pick in a flummux pane beside Claude's, where
+  you can [scroll and search its work](#following-an-agent-in-a-pane). It runs
+  while Claude works, too.
+
+### Following an agent in a pane
+
+The pane shows the agent's work in full: its prompt and any later message to it,
+what it says, and each tool call with its input and result. Its thinking and
+what Claude Code adds by itself, such as a skill's text, are left out, and an
+image shows as `[image]`. New output is added as it comes. When the agent has
+ended, the pane says so and stays until you close it, for which Ctrl-C in it is
+enough. The pane only shows: closing it does not stop the agent, and nothing you
+type in it reaches the agent.
+
+It scrolls and searches as every flummux pane does: with the mouse wheel when
+flummux has `mouse = true`, and with copy mode's search. Each piece of the work
+starts with a line such as `=== Bash [a1b2c3]`, and its result carries the same
+mark, so searching for `===` steps from one piece to the next.
+
+flummux keeps `history-limit` lines of each new pane, 2000 by default, and an
+agent with more loses its oldest ones there. To keep them, raise the option
+before you open the agent.
+
+This works in an interactive session inside a flummux pane, and the command says
+why when it cannot. flummux allows `pane.split` by default; if your `[agents]`
+config refuses it, the mod says so each time you pick an agent.
+
+The mod reads the transcripts that Claude Code saves, whose format is not
+documented. If a later Claude Code changes it, the mod says that it cannot read
+the agent.
+
 ### Letting Claude highlight its own pane
 
 Claude did not create the pane it runs in, so flummux refuses to highlight it
